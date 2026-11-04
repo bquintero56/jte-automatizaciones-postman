@@ -1,4 +1,4 @@
-# Contexto del proyecto: pruebas de endpoints en Jenkins con JTE
+# Contexto del proyecto: validación de endpoints en Jenkins con JTE
 
 Idioma de trabajo: **español** (comentarios, logs, mensajes de error y correos).
 
@@ -8,8 +8,8 @@ Pipeline de **monitoreo de endpoints** que corre en Jenkins con **Jenkins Templa
 con `curl` desde el nodo de Jenkins, compara el código de respuesta con el esperado (**200** por defecto) y envía **un correo HTML** con el
 resultado: `OK` si coincide, `ERROR` si responde otro código o no responde.
 
-- **Pipeline – `probar-endpoints`**: prueba todos los endpoints de la config en cada ejecución (cron diario o *Build* manual).
-- Se esperan **bastantes pruebas**: la lista de endpoints vive en la config y crece sin tocar código.
+- **Pipeline – `validar-endpoints`**: valida todos los endpoints de la config en cada ejecución (cron diario o *Build* manual).
+- Se esperan **bastantes validaciones**: la lista de endpoints vive en la config y crece sin tocar código.
 
 Regla general: **un endpoint con error NO detiene el resto ni impide el correo**. El color del build lo decide `estadoSiFallan`.
 
@@ -32,7 +32,7 @@ Todo vive en el repo `jte-automatizaciones-postman`; en Jenkins cada fuente JTE 
 
 - El **nombre del bloque** en `pipeline_config.groovy` = **nombre de la carpeta** de la librería (`validar_endpoints`, `notificacion_correo`).
   Si difiere una letra, JTE no la carga.
-- El **nombre del archivo** de un step es el nombre con que se llama en el template (`probar_endpoints.groovy` → `probar_endpoints()`).
+- El **nombre del archivo** de un step es el nombre con que se llama en el template (`validar_endpoints.groovy` → `validar_endpoints()`).
 - Dentro de un step, `config` es el bloque de configuración de **esa** librería (`config.endpoints`, `config.destinatarios`...).
 - `execution.time`, `execution.units` y `jenkins_agent_label` vienen de la sección `keywords` de la configuración.
 - **Todo campo de la config debe estar declarado en `library_config.groovy`** o JTE falla con `field 'x' is not used`
@@ -51,13 +51,13 @@ jte-automations-pipeline-libraries/
 │       ├── programar_ejecuciones.groovy      cron diario (config.hora + zonaHoraria)
 │       ├── con_proxy.groovy                  entrega al bloque las opciones de proxy de curl (con credencial si aplica)
 │       ├── obtener_tokens_oauth.groovy       token OAuth 2.0 por cada entrada de config.autenticaciones
-│       └── probar_endpoints.groovy           curl a cada endpoint (con Bearer si tiene auth) y comparación del código
+│       └── validar_endpoints.groovy          curl a cada endpoint (con Bearer si tiene auth) y comparación del código
 └── notificacion_correo/
     ├── library_config.groovy                 destinatarios, copia (opcional), asunto
     └── steps/enviar_correo_endpoints.groovy  correo con la tabla de resultados
 
 jte-pipelines-template/
-└── probar-endpoints/probar_endpoints.groovy
+└── validar-endpoints/validar_endpoints.groovy
 ```
 
 ## 3. Convenciones técnicas (respetarlas al modificar)
@@ -69,7 +69,7 @@ jte-pipelines-template/
 3. **Log limpio.** Los `sh` usan `"""#!/bin/sh` pegado a las comillas (sin el shebang Jenkins corre `sh -x` y el log se llena de trazas).
    Las continuaciones de línea dentro de ese bloque son `\\`.
 4. **Fechas con `date` en el nodo**, con la zona horaria de la config (`TZ='<zonaHoraria>' date +'<formato>'`), no en Groovy.
-5. **Estados, no excepciones.** `probar_endpoints()` devuelve la lista de resultados. `estadoSiFallan` (`SUCCESS` | `UNSTABLE` | `FAILURE`)
+5. **Estados, no excepciones.** `validar_endpoints()` devuelve la lista de resultados. `estadoSiFallan` (`SUCCESS` | `UNSTABLE` | `FAILURE`)
    decide el color del build con `unstable(...)` o `currentBuild.result = 'FAILURE'`, **nunca con `error`**, para que el correo se envíe.
 6. **Estructura del template:** `timeout(execution)` → `node(jenkins_agent_label)` → `withFolderProperties` → `try/catch/finally`, con
    `clean_job_workspace()` en el `finally`. Cada tarea es un `stage`. Todo `catch (Exception e)` va precedido de
@@ -81,7 +81,7 @@ jte-pipelines-template/
    - Cuerpo: `Estimados buenos días,` → resumen (N probados, X OK, Y con error) → tabla → `Saludos.`
    - Tabla `ENDPOINT | MÉTODO | URL | ESPERADO | CÓDIGO | TIEMPO | ESTATUS`, `OK` en verde y `ERROR` en rojo.
 
-## 4. Pipeline – `probar-endpoints`
+## 4. Pipeline – `validar-endpoints`
 
 - **Config (`validar_endpoints`):** `zonaHoraria`, `hora` (HH:mm), `codigoEsperado` (200), `timeoutSegundos`, `estadoSiFallan`,
   `endpoints` (lista). Cada endpoint: `nombre`, `url` (obligatorios); `metodo` (GET por defecto), `esperado` (sobrescribe
@@ -93,15 +93,15 @@ jte-pipelines-template/
 - **Step `obtener_tokens_oauth()`** (stage `OAuth: obtener tokens`): por cada autenticación hace `POST tokenUrl` con `curl -u` +
   `--data-urlencode grant_type/scope`, extrae `access_token` con `sed` (sin plugins) y lo deja en `oauth_token_<n>.txt` del workspace.
   El token **nunca** pasa por Groovy ni por el log: el `sh` del endpoint lo lee con `$(cat archivo)`. Devuelve
-  `nombre → [archivo, ok, codigo, detalle]`, que se pasa a `probar_endpoints(tokens)`. Si no hay token, los endpoints con ese `auth`
+  `nombre → [archivo, ok, codigo, detalle]`, que se pasa a `validar_endpoints(tokens)`. Si no hay token, los endpoints con ese `auth`
   no se llaman y quedan `ERROR` (código `000`) con el motivo en `detalle`.
 - **Proxy (`proxy`, `proxyCredentialsId`, opcionales):** `con_proxy { proxy -> ... }` envuelve en el template los stages de OAuth y
   endpoints y les pasa el texto `--proxy '<url>' [--proxy-user "$PROXY_USER:$PROXY_PASS"]`, que cada `curl` agrega. El usuario del
   proxy sale de una credencial **Username with password** (`withCredentials`), como variables de shell, nunca en Groovy ni en el log.
   `proxy` vacío = sin opción (curl usa las variables `http(s)_proxy` del nodo si existen). `usarProxy: false` en un endpoint o en una
   autenticación = `--noproxy '*'` (sale directo). El correo no usa proxy.
-- **Ejecución:** `programar_ejecuciones()` registra el cron diario a `hora` en `zonaHoraria`; cada ejecución prueba **todos** los endpoints.
-- **Step `probar_endpoints()`**: por endpoint devuelve `[nombre, metodo, url, esperado, codigo, tiempoMs, estatus, detalle, fecha]`.
+- **Ejecución:** `programar_ejecuciones()` registra el cron diario a `hora` en `zonaHoraria`; cada ejecución valida **todos** los endpoints.
+- **Step `validar_endpoints()`**: por endpoint devuelve `[nombre, metodo, url, esperado, codigo, tiempoMs, estatus, detalle, fecha]`.
 - **Correo (`enviar_correo_endpoints`)**: se envía **siempre**.
 
 ## 5. Puntos a confirmar / pendientes
@@ -112,7 +112,7 @@ jte-pipelines-template/
    mantener la lista en la config (requiere Node.js + `newman` en el agente). Decidir.
 3. **Validaciones extra:** hoy solo se compara el código HTTP. Posibles: tiempo máximo de respuesta, contenido del cuerpo, certificado.
 4. **Certificados autofirmados:** si algún endpoint los usa, `curl` falla (`000`); habría que permitir `-k` por endpoint (opcional).
-5. **Muchos endpoints:** si la lista es grande, agrupar por sistema en el correo o probar en paralelo (`parallel`).
+5. **Muchos endpoints:** si la lista es grande, agrupar por sistema en el correo o validar en paralelo (`parallel`).
 6. `pipeline_template` y `jenkins_agent_label` de la config están con valores de ejemplo: ajustar a la instalación real.
 
 ## 6. Cómo probar
@@ -129,7 +129,7 @@ jte-pipelines-template/
 - Antes de agregar un campo, añádelo a la config **y** a `library_config.groovy`.
 - No pongas valores literales (URLs, tokens, horas, formatos) dentro de los steps. **Nunca** secretos en el repo: es público.
 - Conserva el formato de log con ✅ / ❌ y el resumen final.
-- Si cambias el contrato de datos (claves del mapa que devuelve `probar_endpoints`), actualiza también el step de correo y este documento.
+- Si cambias el contrato de datos (claves del mapa que devuelve `validar_endpoints`), actualiza también el step de correo y este documento.
 - No hay Jenkins en el entorno de desarrollo: revisa la sintaxis con cuidado y explica cómo probar cada cambio.
 - **Flujo de trabajo pedido por el usuario:** después de cada cambio, **commit y push** a `main`
   (https://github.com/bquintero56/jte-automatizaciones-postman, autor `bquintero <bquintero56@gmail.com>`) y **decir qué archivos se

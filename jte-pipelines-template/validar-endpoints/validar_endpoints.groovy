@@ -1,6 +1,6 @@
 def resultados = []
 
-// Cron diario a la hora de la config (hora + zonaHoraria): cada ejecución prueba todos los endpoints
+// Cron diario a la hora de la config (hora + zonaHoraria): cada ejecución valida todos los endpoints
 programar_ejecuciones()
 
 timeout(time: execution.time, unit: execution.units) {
@@ -16,8 +16,8 @@ timeout(time: execution.time, unit: execution.units) {
                         tokens = obtener_tokens_oauth(proxy)
                     }
 
-                    stage('HTTP: probar endpoints') {
-                        resultados = probar_endpoints(tokens, proxy)
+                    stage('HTTP: validar endpoints') {
+                        resultados = validar_endpoints(tokens, proxy)
                     }
                 }
 

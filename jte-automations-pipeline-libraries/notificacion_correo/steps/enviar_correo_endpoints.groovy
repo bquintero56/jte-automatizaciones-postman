@@ -21,8 +21,8 @@ void call(List resultados) {
     }.join('')
 
     def resumen = errores
-        ? "<p>Se probaron <b>${total}</b> endpoints: <b>${total - errores}</b> OK y <b style=\"color:#c62828;\">${errores}</b> con error.</p>"
-        : "<p>Se probaron <b>${total}</b> endpoints: todos respondieron lo esperado.</p>"
+        ? "<p>Se validaron <b>${total}</b> endpoints: <b>${total - errores}</b> OK y <b style=\"color:#c62828;\">${errores}</b> con error.</p>"
+        : "<p>Se validaron <b>${total}</b> endpoints: todos respondieron lo esperado.</p>"
 
     def html = """
     <html>

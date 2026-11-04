@@ -1,4 +1,4 @@
-// Prueba cada endpoint de config.endpoints con curl y compara el código HTTP con el esperado.
+// Valida cada endpoint de config.endpoints con curl y compara el código HTTP con el esperado.
 // tokens: lo que devuelve obtener_tokens_oauth() (nombre de la autenticación → [archivo, ok, codigo, detalle]).
 // proxy: opciones de curl que entrega con_proxy ('' = sin proxy); usarProxy: false en el endpoint lo omite.
 // Devuelve una lista; por endpoint: [nombre, metodo, url, esperado, codigo, tiempoMs, estatus, detalle, fecha].
@@ -14,7 +14,7 @@ TZ='${config.zonaHoraria}' date +'%Y-%m-%d %H:%M'
 """
     ).trim()
 
-    echo "Fecha: ${fecha} | Endpoints a probar: ${config.endpoints.size()} | Timeout: ${config.timeoutSegundos} s"
+    echo "Fecha: ${fecha} | Endpoints a validar: ${config.endpoints.size()} | Timeout: ${config.timeoutSegundos} s"
 
     for (int i = 0; i < config.endpoints.size(); i++) {
         def ep       = config.endpoints[i]

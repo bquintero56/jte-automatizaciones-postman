@@ -1,4 +1,4 @@
-// Registra el cron diario a config.hora (HH:mm) en config.zonaHoraria. Cada ejecución prueba todos los endpoints.
+// Registra el cron diario a config.hora (HH:mm) en config.zonaHoraria. Cada ejecución valida todos los endpoints.
 void call() {
     def hora = String.valueOf(config.hora).trim()
 

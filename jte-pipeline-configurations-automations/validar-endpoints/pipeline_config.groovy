@@ -1,6 +1,6 @@
 jte {
     allow_scm_jenkinsfile = false
-    pipeline_template = 'probar-endpoints/probar_endpoints.groovy'   // AJUSTAR a la ruta real de tu template
+    pipeline_template = 'validar-endpoints/validar_endpoints.groovy'   // AJUSTAR a la ruta real de tu template
 }
 
 // El template usa execution.time, execution.units y jenkins_agent_label

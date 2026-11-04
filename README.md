@@ -1,4 +1,4 @@
-# Pruebas de endpoints en Jenkins (JTE)
+# Validación de endpoints en Jenkins (JTE)
 
 Pipeline de Jenkins Templating Engine que llama a una lista de endpoints HTTP, comprueba que respondan el código esperado
 (200 por defecto) y envía un correo HTML con el resultado de cada uno: `OK` o `ERROR`.
@@ -19,7 +19,7 @@ jte-automations-pipeline-libraries/
 └── notificacion_correo/                           correo con la tabla de resultados (con CC)
 
 jte-pipelines-template/
-└── probar-endpoints/probar_endpoints.groovy
+└── validar-endpoints/validar_endpoints.groovy
 ```
 
 ## Antes de ejecutar
