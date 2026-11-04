@@ -30,7 +30,7 @@ Todo vive en el repo `jte-automatizaciones-postman`; en Jenkins cada fuente JTE 
 
 ### Cómo se enlazan las piezas
 
-- El **nombre del bloque** en `pipeline_config.groovy` = **nombre de la carpeta** de la librería (`pruebas_endpoints`, `notificacion_correo`).
+- El **nombre del bloque** en `pipeline_config.groovy` = **nombre de la carpeta** de la librería (`validar_endpoints`, `notificacion_correo`).
   Si difiere una letra, JTE no la carga.
 - El **nombre del archivo** de un step es el nombre con que se llama en el template (`probar_endpoints.groovy` → `probar_endpoints()`).
 - Dentro de un step, `config` es el bloque de configuración de **esa** librería (`config.endpoints`, `config.destinatarios`...).
@@ -42,10 +42,10 @@ Todo vive en el repo `jte-automatizaciones-postman`; en Jenkins cada fuente JTE 
 
 ```
 jte-pipeline-configurations-automations/
-└── probar-endpoints/pipeline_config.groovy
+└── validar-endpoints/pipeline_config.groovy
 
 jte-automations-pipeline-libraries/
-├── pruebas_endpoints/
+├── validar_endpoints/
 │   ├── library_config.groovy
 │   └── steps/
 │       ├── programar_ejecuciones.groovy      cron diario (config.hora + zonaHoraria)
@@ -83,7 +83,7 @@ jte-pipelines-template/
 
 ## 4. Pipeline – `probar-endpoints`
 
-- **Config (`pruebas_endpoints`):** `zonaHoraria`, `hora` (HH:mm), `codigoEsperado` (200), `timeoutSegundos`, `estadoSiFallan`,
+- **Config (`validar_endpoints`):** `zonaHoraria`, `hora` (HH:mm), `codigoEsperado` (200), `timeoutSegundos`, `estadoSiFallan`,
   `endpoints` (lista). Cada endpoint: `nombre`, `url` (obligatorios); `metodo` (GET por defecto), `esperado` (sobrescribe
   `codigoEsperado`, ej. 201 en un POST), `headers` (mapa), `body` (texto), `auth` (nombre de una entrada de `autenticaciones`).
 - **OAuth 2.0 (`autenticaciones`, opcional):** lista con `nombre`, `tokenUrl`, `credentialsId` (obligatorios), `scope`, `grantType`

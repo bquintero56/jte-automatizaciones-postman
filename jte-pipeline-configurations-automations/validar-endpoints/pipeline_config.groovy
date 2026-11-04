@@ -13,7 +13,7 @@ keywords {
 }
 
 libraries {
-    pruebas_endpoints {
+    validar_endpoints {
         zonaHoraria     = 'America/Santiago'     // cron y fecha del correo
         hora            = '08:00'                // AJUSTAR: ejecución diaria (HH:mm en zonaHoraria)
         codigoEsperado  = 200                    // código HTTP que se considera OK (cada endpoint puede sobrescribirlo)

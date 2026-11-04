@@ -12,10 +12,10 @@ Un solo repositorio con tres carpetas, una por pieza de JTE. En Jenkins apunta c
 
 ```
 jte-pipeline-configurations-automations/
-└── probar-endpoints/pipeline_config.groovy        endpoints, hora, destinatarios
+└── validar-endpoints/pipeline_config.groovy       endpoints, hora, destinatarios
 
 jte-automations-pipeline-libraries/
-├── pruebas_endpoints/                             cron + curl a cada endpoint
+├── validar_endpoints/                             cron + curl a cada endpoint
 └── notificacion_correo/                           correo con la tabla de resultados (con CC)
 
 jte-pipelines-template/
