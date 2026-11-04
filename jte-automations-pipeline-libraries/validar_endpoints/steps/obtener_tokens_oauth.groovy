@@ -18,6 +18,10 @@ Map call(String proxy = '') {
         def scope     = a.scope ? "--data-urlencode 'scope=${a.scope}'" : ''
         def opcProxy  = (a.usarProxy == false) ? "--noproxy '*'" : proxy
 
+        // Certificado HTTPS: -k si se ignora (la autenticación puede sobrescribir el valor general); si no, --cacert con la CA corporativa
+        def ignorar   = (a.ignorarCertificado != null) ? a.ignorarCertificado : config.ignorarCertificado
+        def opcTls    = ignorar ? '-k' : (config.certificadoCA ? "--cacert '${config.certificadoCA}'" : '')
+
         // Los secretos se usan como variables de shell (\$OAUTH_...), no se interpolan en Groovy.
         // Salida: "codigo|SI o NO|mensaje de error de curl" (el mensaje explica un 000: DNS, conexión, proxy, certificado...)
         def salida = ''
@@ -27,7 +31,7 @@ Map call(String proxy = '') {
             salida = sh(
                 returnStdout: true,
                 script: """#!/bin/sh
-codigo=\$(curl -sS -o oauth_respuesta.json -w '%{http_code}' -X POST ${opcProxy} \\
+codigo=\$(curl -sS -o oauth_respuesta.json -w '%{http_code}' -X POST ${opcProxy} ${opcTls} \\
     -u "\$OAUTH_CLIENT_ID:\$OAUTH_CLIENT_SECRET" \\
     --data-urlencode 'grant_type=${grantType}' ${scope} \\
     --max-time ${config.timeoutSegundos} '${a.tokenUrl}' 2>oauth_error.txt || true)

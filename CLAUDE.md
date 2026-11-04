@@ -100,6 +100,12 @@ jte-pipelines-template/
   proxy sale de una credencial **Username with password** (`withCredentials`), como variables de shell, nunca en Groovy ni en el log.
   `proxy` vacío = sin opción (curl usa las variables `http(s)_proxy` del nodo si existen). `usarProxy: false` en un endpoint o en una
   autenticación = `--noproxy '*'` (sale directo). El correo no usa proxy.
+- **Certificados HTTPS (`certificadoCA`, `ignorarCertificado`, opcionales):** error `curl: (60)` = el proxy (inspección HTTPS) o el
+  servidor presenta un certificado de una CA que el nodo no conoce (Postman funciona porque el PC sí confía en la CA corporativa).
+  `certificadoCA` = ruta **en el nodo** al `.pem/.crt` de la CA → `--cacert`. `ignorarCertificado = true` → `-k` (atajo; no valida).
+  Un endpoint o autenticación puede sobrescribir `ignorarCertificado`. Se aplica al `curl` del token y al de cada endpoint.
+- **Diagnóstico:** los `curl` usan `-sS` y guardan stderr; con código `000` el `detalle` incluye el mensaje (`curl: (6)`, `(7)`, `(28)`,
+  `(60)`...).
 - **Ejecución:** `programar_ejecuciones()` registra el cron diario a `hora` en `zonaHoraria`; cada ejecución valida **todos** los endpoints.
 - **Step `validar_endpoints()`**: por endpoint devuelve `[nombre, metodo, url, esperado, codigo, tiempoMs, estatus, detalle, fecha]`.
 - **Correo (`enviar_correo_endpoints`)**: se envía **siempre**.
@@ -111,7 +117,8 @@ jte-pipelines-template/
 2. **¿Colecciones de Postman?** Si las pruebas ya existen como colección de Postman, se puede ejecutar con **Newman** en el nodo en vez de
    mantener la lista en la config (requiere Node.js + `newman` en el agente). Decidir.
 3. **Validaciones extra:** hoy solo se compara el código HTTP. Posibles: tiempo máximo de respuesta, contenido del cuerpo, certificado.
-4. **Certificados autofirmados:** si algún endpoint los usa, `curl` falla (`000`); habría que permitir `-k` por endpoint (opcional).
+4. **Certificados:** resuelto con `certificadoCA` / `ignorarCertificado`. Pendiente: obtener la CA corporativa e instalarla en el nodo
+   (o dejar su ruta en `certificadoCA`) para no depender de `-k`.
 5. **Muchos endpoints:** si la lista es grande, agrupar por sistema en el correo o validar en paralelo (`parallel`).
 6. `pipeline_template` y `jenkins_agent_label` de la config están con valores de ejemplo: ajustar a la instalación real.
 

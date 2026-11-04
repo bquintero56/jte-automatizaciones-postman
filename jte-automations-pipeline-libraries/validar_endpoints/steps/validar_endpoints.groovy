@@ -22,6 +22,10 @@ TZ='${config.zonaHoraria}' date +'%Y-%m-%d %H:%M'
         def esperado = (ep.esperado ?: config.codigoEsperado) as Integer
         def opcProxy = (ep.usarProxy == false) ? "--noproxy '*'" : proxy
 
+        // Certificado HTTPS: -k si se ignora (el endpoint puede sobrescribir el valor general); si no, --cacert con la CA corporativa
+        def ignorar  = (ep.ignorarCertificado != null) ? ep.ignorarCertificado : config.ignorarCertificado
+        def opcTls   = ignorar ? '-k' : (config.certificadoCA ? "--cacert '${config.certificadoCA}'" : '')
+
         // Cabeceras: una opción -H por cada una
         def headers = ''
         if (ep.headers) {
@@ -57,7 +61,7 @@ TZ='${config.zonaHoraria}' date +'%Y-%m-%d %H:%M'
             salida = sh(
                 returnStdout: true,
                 script: """#!/bin/sh
-resultado=\$(curl -sS -o /dev/null -w '%{http_code} %{time_total}' -X ${metodo} ${opcProxy} ${headers} ${data} \\
+resultado=\$(curl -sS -o /dev/null -w '%{http_code} %{time_total}' -X ${metodo} ${opcProxy} ${opcTls} ${headers} ${data} \\
     --max-time ${config.timeoutSegundos} '${ep.url}' 2>endpoint_error.txt || true)
 mensaje=\$(head -c 300 endpoint_error.txt | tr '\\n' ' ')
 rm -f endpoint_error.txt

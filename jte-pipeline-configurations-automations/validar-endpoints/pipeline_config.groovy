@@ -25,16 +25,23 @@ libraries {
         proxy              = 'http://proxy.empresa.com:8080'   // AJUSTAR; '' = sin proxy
         proxyCredentialsId = ''                                // AJUSTAR si el proxy pide usuario (ej. 'proxy-corporativo'); '' = sin usuario
 
+        // Certificados HTTPS (error curl 60: el proxy o el servidor usa un certificado de una CA que el nodo no conoce).
+        // Lo correcto: certificadoCA con la ruta en el nodo al certificado de la CA corporativa. Atajo: ignorarCertificado = true (-k).
+        certificadoCA      = ''                                // AJUSTAR (ej. '/etc/pki/ca-trust/source/anchors/ca-empresa.pem'); '' = CA del sistema
+        ignorarCertificado = false                             // true = no valida el certificado (cada endpoint/autenticación puede sobrescribirlo)
+
         // OAuth 2.0 (lo mismo que "Configure New Token" en Postman). Client ID y Client Secret NO van aquí (repo público):
         // van en una credencial de Jenkins "Username with password" (usuario = Client ID, contraseña = Client Secret).
-        // Campos: nombre, tokenUrl, credentialsId (obligatorios); scope, grantType ('client_credentials' por defecto), usarProxy
+        // Campos: nombre, tokenUrl, credentialsId (obligatorios); scope, grantType ('client_credentials' por defecto), usarProxy,
+        // ignorarCertificado
         autenticaciones = [
             [nombre: 'api-360', tokenUrl: 'https://auth.empresa.com/oauth2/token', scope: 'api.read',     // AJUSTAR
              credentialsId: 'oauth-api-360', grantType: 'client_credentials']
         ]
 
         // AJUSTAR: endpoints reales. Campos: nombre, url (obligatorios); metodo (GET por defecto), esperado, headers [:], body,
-        // auth (nombre de una entrada de autenticaciones: envía "Authorization: Bearer <token>"), usarProxy (false = sin proxy)
+        // auth (nombre de una entrada de autenticaciones: envía "Authorization: Bearer <token>"), usarProxy (false = sin proxy),
+        // ignorarCertificado
         // Los 3 usan el mismo token (auth: 'api-360'): se pide una sola vez por ejecución, como en la colección de Postman.
         endpoints = [
             [nombre: 'Consulta 1', url: 'https://api.empresa.com/v1/recurso1', metodo: 'GET', auth: 'api-360'],     // AJUSTAR
