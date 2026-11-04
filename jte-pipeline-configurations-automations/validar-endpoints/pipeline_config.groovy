@@ -35,12 +35,11 @@ libraries {
 
         // AJUSTAR: endpoints reales. Campos: nombre, url (obligatorios); metodo (GET por defecto), esperado, headers [:], body,
         // auth (nombre de una entrada de autenticaciones: envía "Authorization: Bearer <token>"), usarProxy (false = sin proxy)
+        // Los 3 usan el mismo token (auth: 'api-360'): se pide una sola vez por ejecución, como en la colección de Postman.
         endpoints = [
-            [nombre: 'Health API',       url: 'https://api.empresa.com/health'],
-            [nombre: 'Listar clientes',  url: 'https://api.empresa.com/v1/clientes', metodo: 'GET', auth: 'api-360',
-             headers: ['Accept': 'application/json']],
-            [nombre: 'Crear cotización', url: 'https://api.empresa.com/v1/cotizaciones', metodo: 'POST', esperado: 201,
-             headers: ['Content-Type': 'application/json'], body: '{"producto": "AUTO", "monto": 1000}']
+            [nombre: 'Consulta 1', url: 'https://api.empresa.com/v1/recurso1', metodo: 'GET', auth: 'api-360'],     // AJUSTAR
+            [nombre: 'Consulta 2', url: 'https://api.empresa.com/v1/recurso2', metodo: 'GET', auth: 'api-360'],     // AJUSTAR
+            [nombre: 'Consulta 3', url: 'https://api.empresa.com/v1/recurso3', metodo: 'GET', auth: 'api-360']      // AJUSTAR
         ]
     }
 
