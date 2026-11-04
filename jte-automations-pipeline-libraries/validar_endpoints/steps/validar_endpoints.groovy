@@ -51,23 +51,30 @@ TZ='${config.zonaHoraria}' date +'%Y-%m-%d %H:%M'
         }
 
         // -w imprime "codigo tiempo"; si no hay respuesta (DNS, conexión, timeout) curl devuelve 000.
-        // Sin token no se llama al endpoint: queda en ERROR con el motivo.
-        def salida = '000 0'
+        // Tras "|" va el mensaje de error de curl (explica el 000). Sin token no se llama al endpoint: queda en ERROR con el motivo.
+        def salida = '000 0|'
         if (!detalleAuth) {
             salida = sh(
                 returnStdout: true,
                 script: """#!/bin/sh
-curl -s -o /dev/null -w '%{http_code} %{time_total}' -X ${metodo} ${opcProxy} ${headers} ${data} \\
-    --max-time ${config.timeoutSegundos} '${ep.url}' || true
+resultado=\$(curl -sS -o /dev/null -w '%{http_code} %{time_total}' -X ${metodo} ${opcProxy} ${headers} ${data} \\
+    --max-time ${config.timeoutSegundos} '${ep.url}' 2>endpoint_error.txt || true)
+mensaje=\$(head -c 300 endpoint_error.txt | tr '\\n' ' ')
+rm -f endpoint_error.txt
+echo "\$resultado|\$mensaje"
 """
             ).trim()
         }
 
-        def partes   = salida.split(' ')
+        def errCurl  = (salida.indexOf('|') >= 0) ? salida.substring(salida.indexOf('|') + 1).trim() : ''
+        def partes   = ((salida.indexOf('|') >= 0) ? salida.substring(0, salida.indexOf('|')) : salida).trim().split(' ')
         def codigo   = partes[0]
         def tiempoMs = (partes.size() > 1) ? Math.round(partes[1].toDouble() * 1000) : 0
         def ok       = (codigo == esperado.toString())
-        def detalle  = detalleAuth ?: ((codigo == '000') ? 'Sin respuesta (DNS, conexión o timeout)' : '')
+        def detalle  = detalleAuth
+        if (!detalle && codigo == '000') {
+            detalle = 'Sin respuesta (DNS, conexión o timeout)' + (errCurl ? " → ${errCurl}" : '')
+        }
 
         if (ok) {
             echo "✅ [${metodo}] ${ep.nombre} → ${codigo} (${tiempoMs} ms)"
