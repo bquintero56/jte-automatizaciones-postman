@@ -30,6 +30,10 @@ libraries {
         certificadoCA      = ''                                // AJUSTAR (ej. '/etc/pki/ca-trust/source/anchors/ca-empresa.pem'); '' = CA del sistema
         ignorarCertificado = false                             // true = no valida el certificado (cada endpoint/autenticación puede sobrescribirlo)
 
+        // Trazabilidad: cuerpo de la respuesta de cada endpoint en el log (si trae el token, se ve como ****)
+        mostrarRespuesta       = true                          // false = solo código y tiempo (cada endpoint puede sobrescribirlo)
+        maxCaracteresRespuesta = 2000                          // respuestas más largas se recortan en el log
+
         // OAuth 2.0 (lo mismo que "Configure New Token" en Postman). Client ID y Client Secret NO van aquí (repo público):
         // van en una credencial de Jenkins "Username with password" (usuario = Client ID, contraseña = Client Secret).
         // Campos: nombre, tokenUrl, credentialsId (obligatorios); scope, grantType ('client_credentials' por defecto), usarProxy,
@@ -41,7 +45,7 @@ libraries {
 
         // AJUSTAR: endpoints reales. Campos: nombre, url (obligatorios); metodo (GET por defecto), esperado, headers [:], body,
         // auth (nombre de una entrada de autenticaciones: envía "Authorization: Bearer <token>"), usarProxy (false = sin proxy),
-        // ignorarCertificado
+        // ignorarCertificado, mostrarRespuesta
         // Los 3 usan el mismo token (auth: 'api-360'): se pide una sola vez por ejecución, como en la colección de Postman.
         endpoints = [
             [nombre: 'Consulta 1', url: 'https://api.empresa.com/v1/recurso1', metodo: 'GET', auth: 'api-360'],     // AJUSTAR

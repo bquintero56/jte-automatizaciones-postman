@@ -104,6 +104,10 @@ jte-pipelines-template/
   servidor presenta un certificado de una CA que el nodo no conoce (Postman funciona porque el PC sí confía en la CA corporativa).
   `certificadoCA` = ruta **en el nodo** al `.pem/.crt` de la CA → `--cacert`. `ignorarCertificado = true` → `-k` (atajo; no valida).
   Un endpoint o autenticación puede sobrescribir `ignorarCertificado`. Se aplica al `curl` del token y al de cada endpoint.
+- **Respuesta en el log (`mostrarRespuesta`, `maxCaracteresRespuesta`, opcionales):** el `curl` del endpoint guarda el cuerpo en
+  `endpoint_respuesta.txt` (se borra antes de cada llamada); si el endpoint usa token, `awk` reemplaza el token por `****` dentro del
+  archivo (por si la API lo devuelve). Luego `readFile` + `echo` recortado a `maxCaracteresRespuesta` (2000). La respuesta del
+  **token** nunca se imprime. Un endpoint puede sobrescribir `mostrarRespuesta`.
 - **Diagnóstico:** los `curl` usan `-sS` y guardan stderr; con código `000` el `detalle` incluye el mensaje (`curl: (6)`, `(7)`, `(28)`,
   `(60)`...).
 - **Ejecución:** `programar_ejecuciones()` registra el cron diario a `hora` en `zonaHoraria`; cada ejecución valida **todos** los endpoints.

@@ -35,7 +35,8 @@ TZ='${config.zonaHoraria}' date +'%Y-%m-%d %H:%M'
         }
 
         // OAuth 2.0: el sh lee el token del archivo, así no pasa por Groovy ni aparece en el log
-        def detalleAuth = ''
+        def detalleAuth  = ''
+        def archivoToken = ''
         if (ep.auth) {
             def t = tokens[ep.auth]
             if (!t) {
@@ -43,8 +44,21 @@ TZ='${config.zonaHoraria}' date +'%Y-%m-%d %H:%M'
             } else if (!t.ok) {
                 detalleAuth = t.detalle
             } else {
+                archivoToken = t.archivo
                 headers += " -H \"Authorization: Bearer \$(cat ${t.archivo})\""
             }
+        }
+
+        // Respuesta en el log (trazabilidad): el endpoint puede sobrescribir el valor general
+        def mostrar = (ep.mostrarRespuesta != null) ? ep.mostrarRespuesta : config.mostrarRespuesta
+
+        // Si la respuesta trae el token (ej. un endpoint que devuelve los headers), se reemplaza por **** antes de leerla
+        def ocultarToken = ''
+        if (archivoToken) {
+            ocultarToken = """if [ -s endpoint_respuesta.txt ]; then
+    awk -v t="\$(cat ${archivoToken})" '{ while (t != "" && (i = index(\$0, t)) > 0) \$0 = substr(\$0, 1, i - 1) "****" substr(\$0, i + length(t)); print }' \\
+        endpoint_respuesta.txt > endpoint_respuesta.tmp && mv endpoint_respuesta.tmp endpoint_respuesta.txt
+fi"""
         }
 
         // El cuerpo va a un archivo para no tener problemas con comillas dentro del JSON
@@ -56,13 +70,16 @@ TZ='${config.zonaHoraria}' date +'%Y-%m-%d %H:%M'
 
         // -w imprime "codigo tiempo"; si no hay respuesta (DNS, conexión, timeout) curl devuelve 000.
         // Tras "|" va el mensaje de error de curl (explica el 000). Sin token no se llama al endpoint: queda en ERROR con el motivo.
+        // El cuerpo de la respuesta queda en endpoint_respuesta.txt (se borra antes para no mostrar el del endpoint anterior).
         def salida = '000 0|'
         if (!detalleAuth) {
             salida = sh(
                 returnStdout: true,
                 script: """#!/bin/sh
-resultado=\$(curl -sS -o /dev/null -w '%{http_code} %{time_total}' -X ${metodo} ${opcProxy} ${opcTls} ${headers} ${data} \\
+rm -f endpoint_respuesta.txt
+resultado=\$(curl -sS -o endpoint_respuesta.txt -w '%{http_code} %{time_total}' -X ${metodo} ${opcProxy} ${opcTls} ${headers} ${data} \\
     --max-time ${config.timeoutSegundos} '${ep.url}' 2>endpoint_error.txt || true)
+${ocultarToken}
 mensaje=\$(head -c 300 endpoint_error.txt | tr '\\n' ' ')
 rm -f endpoint_error.txt
 echo "\$resultado|\$mensaje"
@@ -85,6 +102,15 @@ echo "\$resultado|\$mensaje"
         } else {
             echo "❌ [${metodo}] ${ep.nombre} → ${codigo}, se esperaba ${esperado} (${tiempoMs} ms) ${detalle}".trim()
             errores << "${ep.nombre} (${codigo})"
+        }
+
+        if (mostrar && !detalleAuth) {
+            def cuerpo = fileExists('endpoint_respuesta.txt') ? readFile(file: 'endpoint_respuesta.txt', encoding: 'UTF-8').trim() : ''
+            def max    = config.maxCaracteresRespuesta ?: 2000
+            if (cuerpo.length() > max) {
+                cuerpo = cuerpo.substring(0, max) + "\n... (recortado: ${cuerpo.length()} caracteres en total)"
+            }
+            echo "   Respuesta de ${ep.nombre}:\n${cuerpo ?: '(vacía)'}"
         }
 
         resultados << [
