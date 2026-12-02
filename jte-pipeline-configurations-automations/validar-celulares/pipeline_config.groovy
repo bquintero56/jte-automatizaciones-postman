@@ -1,0 +1,63 @@
+jte {
+    allow_scm_jenkinsfile = false
+    pipeline_template = 'validar-celulares/validar_celulares.groovy'
+}
+
+// El template usa execution.time, execution.units y jenkins_agent_label
+keywords {
+    execution {
+        time  = 15
+        units = 'MINUTES'
+    }
+    jenkins_agent_label = 'linux-pro'                                 // AJUSTAR: el mismo nodo de validar-endpoints
+}
+
+// Usa la misma librería que validar-endpoints: token OAuth, proxy, certificados, log de respuestas y correo
+libraries {
+    validar_endpoints {
+        zonaHoraria     = 'America/Santiago'     // cron, fecha del correo y fecha de {{fechaActual}}
+        hora            = '08:00'                // AJUSTAR: ejecución diaria (HH:mm en zonaHoraria)
+        codigoEsperado  = 200                    // las 3 consultas esperan 200
+        timeoutSegundos = 30
+        estadoSiFallan  = 'UNSTABLE'             // SUCCESS, UNSTABLE o FAILURE: color del build si alguna consulta falla
+
+        // Proxy y certificados: los mismos valores que te funcionaron en validar-endpoints
+        proxy              = 'http://proxy.empresa.com:8080'   // AJUSTAR; '' = sin proxy
+        proxyCredentialsId = ''                                // AJUSTAR si el proxy pide usuario; '' = sin usuario
+        certificadoCA      = ''                                // ruta en el nodo a la CA corporativa; '' = CA del sistema
+        ignorarCertificado = true                              // AJUSTAR: true = no valida el certificado (curl -k)
+
+        // Trazabilidad: body enviado y respuesta de cada consulta en el log (el token nunca se muestra)
+        mostrarRespuesta       = true
+        maxCaracteresRespuesta = 2000
+
+        // {{fechaActual}} en url o body se reemplaza por la fecha del día (zonaHoraria) en este formato de date
+        formatoFechaActual = '%Y-%m-%d'                        // AAAA-MM-DD
+
+        // OAuth 2.0: el mismo "Configure New Token" de Postman. Si es la misma API que validar-endpoints, puede usar la misma
+        // credencial de Jenkins; si tiene otro Client ID / Secret, crear otra credencial y poner su ID aquí.
+        autenticaciones = [
+            [nombre: 'api-celulares', tokenUrl: 'https://auth.empresa.com/oauth2/token', scope: 'api.read',     // AJUSTAR
+             credentialsId: 'oauth-api-360', grantType: 'client_credentials']                              // AJUSTAR
+        ]
+
+        // Las 3 consultas llevan el token (auth). La de ventas envía en el body la fecha del día: donde en Postman se escribía a
+        // mano "soldAt": "AAAA-MM-DD", aquí va "soldAt": "{{fechaActual}}" y el pipeline pone la fecha de hoy.
+        endpoints = [
+            [nombre: 'Celulares vendidos hoy', url: 'https://api.empresa.com/v1/celulares/ventas', metodo: 'POST',      // AJUSTAR
+             auth: 'api-celulares', headers: ['Content-Type': 'application/json'],
+             body: '{"soldAt": "{{fechaActual}}"}'],                                                                  // AJUSTAR: body completo de Postman
+            [nombre: 'Consulta celulares 2', url: 'https://api.empresa.com/v1/celulares/recurso2', metodo: 'GET',      // AJUSTAR
+             auth: 'api-celulares'],
+            [nombre: 'Consulta celulares 3', url: 'https://api.empresa.com/v1/celulares/recurso3', metodo: 'GET',      // AJUSTAR
+             auth: 'api-celulares']
+        ]
+    }
+
+    notificacion_correo {
+        destinatarios = 'persona1@empresa.com,persona2@empresa.com'   // AJUSTAR
+        copia         = ''                                            // CC separados por coma (opcional; '' = sin copia)
+        asuntoPrefijo = 'Monitoreo'
+        asuntoSufijo  = 'celulares'
+    }
+}

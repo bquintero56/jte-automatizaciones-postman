@@ -9,6 +9,8 @@ con `curl` desde el nodo de Jenkins, compara el código de respuesta con el espe
 resultado: `OK` si coincide, `ERROR` si responde otro código o no responde.
 
 - **Pipeline – `validar-endpoints`**: valida todos los endpoints de la config en cada ejecución (cron diario o *Build* manual).
+- **Pipeline – `validar-celulares`**: mismo flujo y **misma librería** (`validar_endpoints`), otra config y otro template: token OAuth +
+  3 consultas; una envía en el body `"soldAt": "{{fechaActual}}"` (la fecha del día), ver §4B.
 - Se esperan **bastantes validaciones**: la lista de endpoints vive en la config y crece sin tocar código.
 
 Regla general: **un endpoint con error NO detiene el resto ni impide el correo**. El color del build lo decide `estadoSiFallan`.
@@ -42,7 +44,8 @@ Todo vive en el repo `jte-automatizaciones-postman`; en Jenkins cada fuente JTE 
 
 ```
 jte-pipeline-configurations-automations/
-└── validar-endpoints/pipeline_config.groovy
+├── validar-endpoints/pipeline_config.groovy
+└── validar-celulares/pipeline_config.groovy          misma librería validar_endpoints; body con {{fechaActual}}
 
 jte-automations-pipeline-libraries/
 ├── validar_endpoints/
@@ -57,7 +60,8 @@ jte-automations-pipeline-libraries/
     └── steps/enviar_correo_endpoints.groovy  correo con la tabla de resultados
 
 jte-pipelines-template/
-└── validar-endpoints/validar_endpoints.groovy
+├── validar-endpoints/validar_endpoints.groovy
+└── validar-celulares/validar_celulares.groovy        igual al de validar-endpoints (si cambia uno, revisar el otro)
 ```
 
 ## 3. Convenciones técnicas (respetarlas al modificar)
@@ -108,11 +112,23 @@ jte-pipelines-template/
   `endpoint_respuesta.txt` (se borra antes de cada llamada); si el endpoint usa token, `awk` reemplaza el token por `****` dentro del
   archivo (por si la API lo devuelve). Luego `readFile` + `echo` recortado a `maxCaracteresRespuesta` (2000). La respuesta del
   **token** nunca se imprime. Un endpoint puede sobrescribir `mostrarRespuesta`.
+- **Fecha del día (`{{fechaActual}}`, `formatoFechaActual` opcional):** al inicio se calcula con `TZ='<zonaHoraria>' date +'<formato>'`
+  (`%Y-%m-%d` por defecto) y se reemplaza en `url` y `body` de cada endpoint (`String.replace`). La URL ya resuelta es la que va al
+  correo. Con `mostrarRespuesta`, el log muestra también el **body enviado**.
 - **Diagnóstico:** los `curl` usan `-sS` y guardan stderr; con código `000` el `detalle` incluye el mensaje (`curl: (6)`, `(7)`, `(28)`,
   `(60)`...).
 - **Ejecución:** `programar_ejecuciones()` registra el cron diario a `hora` en `zonaHoraria`; cada ejecución valida **todos** los endpoints.
 - **Step `validar_endpoints()`**: por endpoint devuelve `[nombre, metodo, url, esperado, codigo, tiempoMs, estatus, detalle, fecha]`.
 - **Correo (`enviar_correo_endpoints`)**: se envía **siempre**.
+
+## 4B. Pipeline – `validar-celulares`
+
+- Config `validar-celulares/pipeline_config.groovy` con los bloques `validar_endpoints` y `notificacion_correo` (no hay librería propia:
+  todo lo hace `validar_endpoints`). Template `validar-celulares/validar_celulares.groovy`, copia del de `validar-endpoints`.
+- Equivale en Postman a: *Get New Access Token* → copiar el token en *Authorization* de las 3 consultas → en una de ellas reemplazar a mano
+  `"soldAt": "AAAA-MM-DD"` por la fecha de hoy y enviar. Aquí: `auth: 'api-celulares'` en las 3 y `body: '{"soldAt": "{{fechaActual}}"}'`.
+- Pendiente del usuario: método real y body completo de la consulta con `soldAt`, URLs reales, `tokenUrl`/`scope`/credencial, proxy,
+  destinatarios.
 
 ## 5. Puntos a confirmar / pendientes
 

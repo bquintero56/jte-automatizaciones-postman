@@ -14,10 +14,20 @@ TZ='${config.zonaHoraria}' date +'%Y-%m-%d %H:%M'
 """
     ).trim()
 
-    echo "Fecha: ${fecha} | Endpoints a validar: ${config.endpoints.size()} | Timeout: ${config.timeoutSegundos} s"
+    // Fecha del día para el marcador {{fechaActual}} de url y body (ej. "soldAt": "{{fechaActual}}"), con formatoFechaActual
+    def fechaActual = sh(
+        returnStdout: true,
+        script: """#!/bin/sh
+TZ='${config.zonaHoraria}' date +'${config.formatoFechaActual ?: '%Y-%m-%d'}'
+"""
+    ).trim()
+
+    echo "Fecha: ${fecha} | {{fechaActual}} = ${fechaActual} | Endpoints a validar: ${config.endpoints.size()} | Timeout: ${config.timeoutSegundos} s"
 
     for (int i = 0; i < config.endpoints.size(); i++) {
         def ep       = config.endpoints[i]
+        def url      = ep.url.toString().replace('{{fechaActual}}', fechaActual)
+        def body     = ep.body ? ep.body.toString().replace('{{fechaActual}}', fechaActual) : ''
         def metodo   = (ep.metodo ?: 'GET').toString().toUpperCase()
         def esperado = (ep.esperado ?: config.codigoEsperado) as Integer
         def opcProxy = (ep.usarProxy == false) ? "--noproxy '*'" : proxy
@@ -63,8 +73,8 @@ fi"""
 
         // El cuerpo va a un archivo para no tener problemas con comillas dentro del JSON
         def data = ''
-        if (ep.body) {
-            writeFile file: 'endpoint_body.txt', text: ep.body.toString()
+        if (body) {
+            writeFile file: 'endpoint_body.txt', text: body
             data = '--data-binary @endpoint_body.txt'
         }
 
@@ -78,7 +88,7 @@ fi"""
                 script: """#!/bin/sh
 rm -f endpoint_respuesta.txt
 resultado=\$(curl -sS -o endpoint_respuesta.txt -w '%{http_code} %{time_total}' -X ${metodo} ${opcProxy} ${opcTls} ${headers} ${data} \\
-    --max-time ${config.timeoutSegundos} '${ep.url}' 2>endpoint_error.txt || true)
+    --max-time ${config.timeoutSegundos} '${url}' 2>endpoint_error.txt || true)
 ${ocultarToken}
 mensaje=\$(head -c 300 endpoint_error.txt | tr '\\n' ' ')
 rm -f endpoint_error.txt
@@ -105,6 +115,9 @@ echo "\$resultado|\$mensaje"
         }
 
         if (mostrar && !detalleAuth) {
+            if (body) {
+                echo "   Body enviado a ${ep.nombre}:\n${body}"
+            }
             def cuerpo = fileExists('endpoint_respuesta.txt') ? readFile(file: 'endpoint_respuesta.txt', encoding: 'UTF-8').trim() : ''
             def max    = config.maxCaracteresRespuesta ?: 2000
             if (cuerpo.length() > max) {
@@ -116,7 +129,7 @@ echo "\$resultado|\$mensaje"
         resultados << [
             nombre:   ep.nombre,
             metodo:   metodo,
-            url:      ep.url,
+            url:      url,
             esperado: esperado,
             codigo:   codigo,
             tiempoMs: tiempoMs,

@@ -12,14 +12,16 @@ Un solo repositorio con tres carpetas, una por pieza de JTE. En Jenkins apunta c
 
 ```
 jte-pipeline-configurations-automations/
-└── validar-endpoints/pipeline_config.groovy       endpoints, hora, destinatarios
+├── validar-endpoints/pipeline_config.groovy       endpoints, hora, destinatarios
+└── validar-celulares/pipeline_config.groovy       token + 3 consultas (una con la fecha del día en el body)
 
 jte-automations-pipeline-libraries/
 ├── validar_endpoints/                             cron + curl a cada endpoint
 └── notificacion_correo/                           correo con la tabla de resultados (con CC)
 
 jte-pipelines-template/
-└── validar-endpoints/validar_endpoints.groovy
+├── validar-endpoints/validar_endpoints.groovy
+└── validar-celulares/validar_celulares.groovy
 ```
 
 ## Antes de ejecutar
@@ -44,3 +46,8 @@ Si el nodo necesita proxy para llegar a las URLs, pon `proxy = 'http://host:puer
 credencial **Username with password** y pon su ID en `proxyCredentialsId`. Un endpoint o autenticación con `usarProxy: false` sale directo.
 
 **El repo es público:** no pongas tokens ni contraseñas en la config; usa credenciales de Jenkins.
+
+## Fecha del día en la consulta
+
+En `url` o `body` de un endpoint, `{{fechaActual}}` se reemplaza por la fecha de hoy (zona `zonaHoraria`, formato
+`formatoFechaActual`, por defecto `AAAA-MM-DD`). Ej.: `body: '{"soldAt": "{{fechaActual}}"}'`.

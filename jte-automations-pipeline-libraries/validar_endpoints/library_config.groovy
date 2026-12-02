@@ -15,5 +15,6 @@ fields {
         ignorarCertificado     = Boolean   // true = no valida el certificado HTTPS (curl -k); cada endpoint/autenticación puede sobrescribirlo
         mostrarRespuesta       = Boolean   // true = imprime en el log el cuerpo de la respuesta de cada endpoint (token oculto con ****)
         maxCaracteresRespuesta = Integer   // máximo de caracteres de la respuesta en el log (2000 por defecto)
+        formatoFechaActual     = String    // formato de date para el marcador {{fechaActual}} de url/body ('%Y-%m-%d' por defecto)
     }
 }
