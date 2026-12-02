@@ -13,6 +13,7 @@ resultado: `OK` si coincide, `ERROR` si responde otro código o no responde.
   3 consultas; una envía en el body `"soldAt": "{{fechaActual}}"` (la fecha del día), ver §4B.
 - **Pipeline – `health`**: misma librería; 10 URL con GET, **sin autenticación**, por el proxy de la config, ver §4C.
 - **Pipeline – `drod`**: misma librería; token OAuth (client credentials, POST a la Access Token URL) + 3 GET con el token, ver §4D.
+- **Pipeline – `unica`**: misma librería; 1 GET sin autenticación, por el proxy, 3 veces al día a horas fijas, ver §4E.
 - Se esperan **bastantes validaciones**: la lista de endpoints vive en la config y crece sin tocar código.
 
 Regla general: **un endpoint con error NO detiene el resto ni impide el correo**. El color del build lo decide `estadoSiFallan`.
@@ -49,13 +50,14 @@ jte-pipeline-configurations-automations/
 ├── validar-endpoints/pipeline_config.groovy
 ├── validar-celulares/pipeline_config.groovy          misma librería validar_endpoints; body con {{fechaActual}}
 ├── health/pipeline_config.groovy                     misma librería; 10 GET sin autenticación, con proxy
-└── drod/pipeline_config.groovy                       misma librería; token OAuth + 3 GET
+├── drod/pipeline_config.groovy                       misma librería; token OAuth + 3 GET
+└── unica/pipeline_config.groovy                      misma librería; 1 GET sin autenticación, 3 horas fijas al día
 
 jte-automations-pipeline-libraries/
 ├── validar_endpoints/
 │   ├── library_config.groovy
 │   └── steps/
-│       ├── programar_ejecuciones.groovy      cron diario (config.hora + zonaHoraria), o cada hora hasta horaFin
+│       ├── programar_ejecuciones.groovy      cron (config.hora + zonaHoraria): una o varias horas, o cada hora hasta horaFin
 │       ├── con_proxy.groovy                  entrega al bloque las opciones de proxy de curl (con credencial si aplica)
 │       ├── obtener_tokens_oauth.groovy       token OAuth 2.0 por cada entrada de config.autenticaciones
 │       └── validar_endpoints.groovy          curl a cada endpoint (con Bearer si tiene auth) y comparación del código
@@ -67,7 +69,8 @@ jte-pipelines-template/
 ├── validar-endpoints/validar_endpoints.groovy
 ├── validar-celulares/validar_celulares.groovy        igual al de validar-endpoints (si cambia uno, revisar el otro)
 ├── health/health.groovy                              como validar-endpoints pero sin el stage de OAuth
-└── drod/drod.groovy                                  igual al de validar-endpoints
+├── drod/drod.groovy                                  igual al de validar-endpoints
+└── unica/unica.groovy                                igual al de health
 ```
 
 **Librería compartida:** `validar_endpoints` la usan las cuatro automatizaciones. Si un cambio en ella altera el comportamiento de alguna,
@@ -126,7 +129,8 @@ avisarlo explícitamente al usuario.
   correo. Con `mostrarRespuesta`, el log muestra también el **body enviado**.
 - **Diagnóstico:** los `curl` usan `-sS` y guardan stderr; con código `000` el `detalle` incluye el mensaje (`curl: (6)`, `(7)`, `(28)`,
   `(60)`...).
-- **Ejecución:** `programar_ejecuciones()` registra el cron diario a `hora` en `zonaHoraria`; con `horaFin` (opcional, HH:mm) se ejecuta
+- **Ejecución:** `programar_ejecuciones()` registra el cron diario a `hora` en `zonaHoraria`; `hora` admite varias separadas por
+  coma (`08:00,13:00,18:00` = una línea de cron por hora); con `horaFin` (opcional, HH:mm) se ejecuta
   cada hora desde `hora` hasta `horaFin` (cron `m h1-h2 * * *`). Cada ejecución valida **todos** los endpoints.
 - **Step `validar_endpoints()`**: por endpoint devuelve `[nombre, metodo, url, esperado, codigo, tiempoMs, estatus, detalle, fecha]`.
 - **Correo (`enviar_correo_endpoints`)**: se envía **siempre**.
@@ -154,6 +158,13 @@ avisarlo explícitamente al usuario.
 - Una autenticación `api-drod` (credencial `oauth-api-drod`, sin scope salvo que Postman lo tenga) y 3 GET con `auth: 'api-drod'`, esperan 200.
 - Horario: cada hora de 08:00 a 23:00 hora de Colombia (`zonaHoraria = America/Bogota`, `hora`, `horaFin`) y a demanda con *Build Now*.
 - Pendiente del usuario: Access Token URL, credencial, 3 URL reales, proxy y destinatarios.
+
+## 4E. Pipeline – `unica`
+
+- Config `unica/pipeline_config.groovy` y template `unica/unica.groovy` (copia del de `health`: stage HTTP + correo, sin OAuth).
+- 1 GET sin autenticación, espera 200, por el proxy de la config. Se ejecuta 3 veces al día: `hora = '08:00,13:00,18:00'` en
+  `zonaHoraria` (valores de ejemplo) y a demanda con *Build Now*.
+- Pendiente del usuario: URL real, las 3 horas, zona horaria, proxy y destinatarios.
 
 ## 5. Puntos a confirmar / pendientes
 

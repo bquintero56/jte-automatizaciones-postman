@@ -15,7 +15,8 @@ jte-pipeline-configurations-automations/
 ├── validar-endpoints/pipeline_config.groovy       endpoints, hora, destinatarios
 ├── validar-celulares/pipeline_config.groovy       token + 3 consultas (una con la fecha del día en el body)
 ├── health/pipeline_config.groovy                  10 GET sin autenticación, con proxy
-└── drod/pipeline_config.groovy                    token OAuth + 3 GET con el token
+├── drod/pipeline_config.groovy                    token OAuth + 3 GET con el token
+└── unica/pipeline_config.groovy                   1 GET sin autenticación, 3 veces al día
 
 jte-automations-pipeline-libraries/
 ├── validar_endpoints/                             cron + curl a cada endpoint
@@ -25,7 +26,8 @@ jte-pipelines-template/
 ├── validar-endpoints/validar_endpoints.groovy
 ├── validar-celulares/validar_celulares.groovy
 ├── health/health.groovy
-└── drod/drod.groovy
+├── drod/drod.groovy
+└── unica/unica.groovy
 ```
 
 ## Antes de ejecutar

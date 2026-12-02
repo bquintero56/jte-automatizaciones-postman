@@ -1,7 +1,7 @@
 fields {
     required {
         zonaHoraria     = String
-        hora            = String
+        hora            = String    // HH:mm, o varias separadas por coma (08:00,13:00,18:00) = una ejecución a cada una
         codigoEsperado  = Integer
         timeoutSegundos = Integer
         estadoSiFallan  = String

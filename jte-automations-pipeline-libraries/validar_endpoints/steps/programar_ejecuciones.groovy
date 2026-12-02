@@ -1,19 +1,29 @@
-// Registra el cron a config.hora (HH:mm) en config.zonaHoraria. Cada ejecución valida todos los endpoints.
-// Sin horaFin: una vez al día a config.hora. Con horaFin (HH:mm): cada hora desde config.hora hasta horaFin
-// (ej. hora '08:00' y horaFin '23:00' → 8:00, 9:00, ..., 23:00), en el minuto de config.hora.
+// Registra el cron a config.hora en config.zonaHoraria. Cada ejecución valida todos los endpoints.
+// - hora '08:00'                         → una vez al día a las 8:00.
+// - hora '08:00,13:00,18:00'             → todos los días a cada una de esas horas (separadas por coma).
+// - hora '08:00' y horaFin '23:00'       → cada hora de 8:00 a 23:00, en el minuto de hora (solo con una hora).
 void call() {
-    def p = validarHora(config.hora)
+    def lista = String.valueOf(config.hora).split(',')
+    def lineas = []
 
-    def horas = "${p[0]}"
     if (config.horaFin) {
+        if (lista.size() != 1) {
+            error "Con horaFin, hora debe ser una sola (HH:mm); se recibió '${config.hora}'"
+        }
+        def p = validarHora(lista[0])
         def f = validarHora(config.horaFin)
         if (f[0] < p[0]) {
             error "horaFin '${config.horaFin}' es anterior a hora '${config.hora}' en la configuración"
         }
-        horas = (f[0] == p[0]) ? "${p[0]}" : "${p[0]}-${f[0]}"
+        lineas << ((f[0] == p[0]) ? "${p[1]} ${p[0]} * * *" : "${p[1]} ${p[0]}-${f[0]} * * *")
+    } else {
+        for (int i = 0; i < lista.size(); i++) {
+            def p = validarHora(lista[i])
+            lineas << "${p[1]} ${p[0]} * * *"
+        }
     }
 
-    def expresion = "TZ=${config.zonaHoraria}\n${p[1]} ${horas} * * *"
+    def expresion = "TZ=${config.zonaHoraria}\n${lineas.join('\n')}"
     echo "Programación (cron): ${expresion.replace('\n', ' | ')}"
 
     properties([
@@ -26,7 +36,7 @@ List validarHora(def valor) {
     def hora = String.valueOf(valor).trim()
     def p = hora.split(':')
     if (!(hora ==~ /\d{1,2}:\d{2}/) || p[0].toInteger() > 23 || p[1].toInteger() > 59) {
-        error "Hora no válida en la configuración: '${valor}'. Formato esperado HH:mm (ej. 08:00)"
+        error "Hora no válida en la configuración: '${valor}'. Formato esperado HH:mm (ej. 08:00) o varias separadas por coma"
     }
     return [p[0].toInteger(), p[1].toInteger()]
 }
