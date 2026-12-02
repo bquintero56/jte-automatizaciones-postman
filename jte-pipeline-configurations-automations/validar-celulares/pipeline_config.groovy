@@ -34,11 +34,12 @@ libraries {
         // {{fechaActual}} en url o body se reemplaza por la fecha del día (zonaHoraria) en este formato de date
         formatoFechaActual = '%Y-%m-%d'                        // AAAA-MM-DD
 
-        // OAuth 2.0: el mismo "Configure New Token" de Postman. Si es la misma API que validar-endpoints, puede usar la misma
-        // credencial de Jenkins; si tiene otro Client ID / Secret, crear otra credencial y poner su ID aquí.
+        // OAuth 2.0 como en Postman (Configure New Token): Grant Type = Client Credentials, Client Authentication = Send as Basic Auth
+        // header, sin Scope; el token va en el header "Authorization: Bearer <token>" de cada consulta.
+        // Client ID / Client Secret: credencial Jenkins "Username with password" (usuario = Client ID, contraseña = Client Secret).
         autenticaciones = [
-            [nombre: 'api-celulares', tokenUrl: 'https://auth.empresa.com/oauth2/token', scope: 'api.read',     // AJUSTAR
-             credentialsId: 'oauth-api-360', grantType: 'client_credentials']                              // AJUSTAR
+            [nombre: 'api-celulares', tokenUrl: 'https://auth.empresa.com/oauth2/token',                       // AJUSTAR: Access Token URL
+             credentialsId: 'oauth-api-celulares', grantType: 'client_credentials']
         ]
 
         // Las 3 son POST, llevan el token (auth) y esperan 200 (codigoEsperado). La de ventas envía en el body la fecha del día:
