@@ -14,7 +14,8 @@ Un solo repositorio con tres carpetas, una por pieza de JTE. En Jenkins apunta c
 jte-pipeline-configurations-automations/
 ├── validar-endpoints/pipeline_config.groovy       endpoints, hora, destinatarios
 ├── validar-celulares/pipeline_config.groovy       token + 3 consultas (una con la fecha del día en el body)
-└── health/pipeline_config.groovy                  10 GET sin autenticación, con proxy
+├── health/pipeline_config.groovy                  10 GET sin autenticación, con proxy
+└── drod/pipeline_config.groovy                    token OAuth + 3 GET con el token
 
 jte-automations-pipeline-libraries/
 ├── validar_endpoints/                             cron + curl a cada endpoint
@@ -23,7 +24,8 @@ jte-automations-pipeline-libraries/
 jte-pipelines-template/
 ├── validar-endpoints/validar_endpoints.groovy
 ├── validar-celulares/validar_celulares.groovy
-└── health/health.groovy
+├── health/health.groovy
+└── drod/drod.groovy
 ```
 
 ## Antes de ejecutar

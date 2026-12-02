@@ -12,6 +12,7 @@ resultado: `OK` si coincide, `ERROR` si responde otro código o no responde.
 - **Pipeline – `validar-celulares`**: mismo flujo y **misma librería** (`validar_endpoints`), otra config y otro template: token OAuth +
   3 consultas; una envía en el body `"soldAt": "{{fechaActual}}"` (la fecha del día), ver §4B.
 - **Pipeline – `health`**: misma librería; 10 URL con GET, **sin autenticación**, por el proxy de la config, ver §4C.
+- **Pipeline – `drod`**: misma librería; token OAuth (client credentials, POST a la Access Token URL) + 3 GET con el token, ver §4D.
 - Se esperan **bastantes validaciones**: la lista de endpoints vive en la config y crece sin tocar código.
 
 Regla general: **un endpoint con error NO detiene el resto ni impide el correo**. El color del build lo decide `estadoSiFallan`.
@@ -47,7 +48,8 @@ Todo vive en el repo `jte-automatizaciones-postman`; en Jenkins cada fuente JTE 
 jte-pipeline-configurations-automations/
 ├── validar-endpoints/pipeline_config.groovy
 ├── validar-celulares/pipeline_config.groovy          misma librería validar_endpoints; body con {{fechaActual}}
-└── health/pipeline_config.groovy                     misma librería; 10 GET sin autenticación, con proxy
+├── health/pipeline_config.groovy                     misma librería; 10 GET sin autenticación, con proxy
+└── drod/pipeline_config.groovy                       misma librería; token OAuth + 3 GET
 
 jte-automations-pipeline-libraries/
 ├── validar_endpoints/
@@ -64,10 +66,11 @@ jte-automations-pipeline-libraries/
 jte-pipelines-template/
 ├── validar-endpoints/validar_endpoints.groovy
 ├── validar-celulares/validar_celulares.groovy        igual al de validar-endpoints (si cambia uno, revisar el otro)
-└── health/health.groovy                              como validar-endpoints pero sin el stage de OAuth
+├── health/health.groovy                              como validar-endpoints pero sin el stage de OAuth
+└── drod/drod.groovy                                  igual al de validar-endpoints
 ```
 
-**Librería compartida:** `validar_endpoints` la usan las tres automatizaciones. Si un cambio en ella altera el comportamiento de alguna,
+**Librería compartida:** `validar_endpoints` la usan las cuatro automatizaciones. Si un cambio en ella altera el comportamiento de alguna,
 avisarlo explícitamente al usuario.
 
 ## 3. Convenciones técnicas (respetarlas al modificar)
@@ -143,6 +146,12 @@ avisarlo explícitamente al usuario.
 - 10 URL con GET (método por defecto), esperan 200, salen por `proxy`/`proxyCredentialsId` de la config. Cron diario a `hora` en
   `zonaHoraria` (por defecto 07:00 México) y a demanda con *Build Now*.
 - Pendiente del usuario: las 10 URL reales, proxy, hora y destinatarios.
+
+## 4D. Pipeline – `drod`
+
+- Config `drod/pipeline_config.groovy` y template `drod/drod.groovy` (copia del de `validar-endpoints`: stage OAuth + stage HTTP + correo).
+- Una autenticación `api-drod` (credencial `oauth-api-drod`, sin scope salvo que Postman lo tenga) y 3 GET con `auth: 'api-drod'`, esperan 200.
+- Pendiente del usuario: Access Token URL, credencial, 3 URL reales, proxy, hora y destinatarios.
 
 ## 5. Puntos a confirmar / pendientes
 
