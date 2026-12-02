@@ -15,8 +15,9 @@ keywords {
 // Usa la misma librería que validar-endpoints: token OAuth, proxy, certificados, log de respuestas y correo
 libraries {
     validar_endpoints {
-        zonaHoraria     = 'America/Mexico_City'  // cron y fecha del correo
-        hora            = '07:00'                // AJUSTAR: ejecución diaria (HH:mm en zonaHoraria); a demanda: Build Now
+        zonaHoraria     = 'America/Bogota'       // hora de Colombia: cron y fecha del correo
+        hora            = '08:00'                // primera ejecución del día (HH:mm en zonaHoraria)
+        horaFin         = '23:00'                // última: cada hora de 8:00 a 23:00 (8, 9, 10 ... 23); a demanda: Build Now
         codigoEsperado  = 200                    // las 3 consultas esperan 200
         timeoutSegundos = 30
         estadoSiFallan  = 'UNSTABLE'             // SUCCESS, UNSTABLE o FAILURE: color del build si alguna consulta falla

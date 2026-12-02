@@ -8,7 +8,8 @@ fields {
         endpoints       = List
     }
     optional {
-        autenticaciones        = List      // OAuth 2.0: [nombre, tokenUrl, credentialsId, scope, grantType, usarProxy]; ausente = sin OAuth
+        horaFin                = String    // HH:mm: con él se ejecuta cada hora desde hora hasta horaFin; ausente = una vez al día a hora
+        autenticaciones        = List     // OAuth 2.0: [nombre, tokenUrl, credentialsId, scope, grantType, usarProxy]; ausente = sin OAuth
         proxy                  = String    // http://host:puerto; vacío o ausente = sin proxy
         proxyCredentialsId     = String    // credencial "Username with password" si el proxy pide usuario; vacío = sin usuario
         certificadoCA          = String    // ruta en el nodo al certificado (.pem/.crt) de la CA corporativa (curl --cacert); vacío = CA del sistema

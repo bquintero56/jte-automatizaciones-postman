@@ -55,7 +55,7 @@ jte-automations-pipeline-libraries/
 ├── validar_endpoints/
 │   ├── library_config.groovy
 │   └── steps/
-│       ├── programar_ejecuciones.groovy      cron diario (config.hora + zonaHoraria)
+│       ├── programar_ejecuciones.groovy      cron diario (config.hora + zonaHoraria), o cada hora hasta horaFin
 │       ├── con_proxy.groovy                  entrega al bloque las opciones de proxy de curl (con credencial si aplica)
 │       ├── obtener_tokens_oauth.groovy       token OAuth 2.0 por cada entrada de config.autenticaciones
 │       └── validar_endpoints.groovy          curl a cada endpoint (con Bearer si tiene auth) y comparación del código
@@ -126,7 +126,8 @@ avisarlo explícitamente al usuario.
   correo. Con `mostrarRespuesta`, el log muestra también el **body enviado**.
 - **Diagnóstico:** los `curl` usan `-sS` y guardan stderr; con código `000` el `detalle` incluye el mensaje (`curl: (6)`, `(7)`, `(28)`,
   `(60)`...).
-- **Ejecución:** `programar_ejecuciones()` registra el cron diario a `hora` en `zonaHoraria`; cada ejecución valida **todos** los endpoints.
+- **Ejecución:** `programar_ejecuciones()` registra el cron diario a `hora` en `zonaHoraria`; con `horaFin` (opcional, HH:mm) se ejecuta
+  cada hora desde `hora` hasta `horaFin` (cron `m h1-h2 * * *`). Cada ejecución valida **todos** los endpoints.
 - **Step `validar_endpoints()`**: por endpoint devuelve `[nombre, metodo, url, esperado, codigo, tiempoMs, estatus, detalle, fecha]`.
 - **Correo (`enviar_correo_endpoints`)**: se envía **siempre**.
 
@@ -151,7 +152,8 @@ avisarlo explícitamente al usuario.
 
 - Config `drod/pipeline_config.groovy` y template `drod/drod.groovy` (copia del de `validar-endpoints`: stage OAuth + stage HTTP + correo).
 - Una autenticación `api-drod` (credencial `oauth-api-drod`, sin scope salvo que Postman lo tenga) y 3 GET con `auth: 'api-drod'`, esperan 200.
-- Pendiente del usuario: Access Token URL, credencial, 3 URL reales, proxy, hora y destinatarios.
+- Horario: cada hora de 08:00 a 23:00 hora de Colombia (`zonaHoraria = America/Bogota`, `hora`, `horaFin`) y a demanda con *Build Now*.
+- Pendiente del usuario: Access Token URL, credencial, 3 URL reales, proxy y destinatarios.
 
 ## 5. Puntos a confirmar / pendientes
 
