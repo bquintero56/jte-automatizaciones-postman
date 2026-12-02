@@ -44,17 +44,32 @@ libraries {
 
         // Las 3 son POST, llevan el token (auth) y esperan 200 (codigoEsperado). La de ventas envía en el body la fecha del día:
         // donde en Postman se escribía a mano "soldAt": "AAAA-MM-DD", aquí va "soldAt": "{{fechaActual}}".
-        // body: pegar el body de la pestaña Body (raw / JSON) de cada consulta en Postman; si una no lleva body, quitar la línea body.
+        // body: pegar tal cual el JSON de la pestaña Body (raw / JSON) de Postman entre ''' y ''' (permite varias líneas).
+        // Los valores fijos se escriben tal cual; solo soldAt lleva {{fechaActual}}. Si el JSON tuviera una barra invertida (\), escribirla \\.
         endpoints = [
             [nombre: 'Celulares vendidos hoy', url: 'https://api.empresa.com/v1/celulares/ventas', metodo: 'POST',      // AJUSTAR
              auth: 'api-celulares', headers: ['Content-Type': 'application/json'],
-             body: '{"soldAt": "{{fechaActual}}"}'],                                                                  // AJUSTAR: body completo
+             body: '''{
+                "campo1": "valor fijo",
+                "campo2": "valor fijo",
+                "campo3": "valor fijo",
+                "campo4": "valor fijo",
+                "campo5": "valor fijo",
+                "campo6": "valor fijo",
+                "campo7": "valor fijo",
+                "campo8": "valor fijo",
+                "campo9": "valor fijo",
+                "campo10": "valor fijo",
+                "campo11": "valor fijo",
+                "campo12": "valor fijo",
+                "soldAt": "{{fechaActual}}"
+            }'''],                                                                                                    // AJUSTAR: los 13 campos reales
             [nombre: 'Consulta celulares 2', url: 'https://api.empresa.com/v1/celulares/recurso2', metodo: 'POST',     // AJUSTAR
              auth: 'api-celulares', headers: ['Content-Type': 'application/json'],
-             body: '{}'],                                                                                             // AJUSTAR: body de Postman
+             body: '''{"campo": "valor fijo"}'''],                                                                    // AJUSTAR: el campo real
             [nombre: 'Consulta celulares 3', url: 'https://api.empresa.com/v1/celulares/recurso3', metodo: 'POST',     // AJUSTAR
              auth: 'api-celulares', headers: ['Content-Type': 'application/json'],
-             body: '{}']                                                                                              // AJUSTAR: body de Postman
+             body: '''{"campo": "valor fijo"}''']                                                                     // AJUSTAR: el campo real
         ]
     }
 
