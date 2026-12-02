@@ -41,16 +41,19 @@ libraries {
              credentialsId: 'oauth-api-360', grantType: 'client_credentials']                              // AJUSTAR
         ]
 
-        // Las 3 consultas llevan el token (auth). La de ventas envía en el body la fecha del día: donde en Postman se escribía a
-        // mano "soldAt": "AAAA-MM-DD", aquí va "soldAt": "{{fechaActual}}" y el pipeline pone la fecha de hoy.
+        // Las 3 son POST, llevan el token (auth) y esperan 200 (codigoEsperado). La de ventas envía en el body la fecha del día:
+        // donde en Postman se escribía a mano "soldAt": "AAAA-MM-DD", aquí va "soldAt": "{{fechaActual}}".
+        // body: pegar el body de la pestaña Body (raw / JSON) de cada consulta en Postman; si una no lleva body, quitar la línea body.
         endpoints = [
             [nombre: 'Celulares vendidos hoy', url: 'https://api.empresa.com/v1/celulares/ventas', metodo: 'POST',      // AJUSTAR
              auth: 'api-celulares', headers: ['Content-Type': 'application/json'],
-             body: '{"soldAt": "{{fechaActual}}"}'],                                                                  // AJUSTAR: body completo de Postman
-            [nombre: 'Consulta celulares 2', url: 'https://api.empresa.com/v1/celulares/recurso2', metodo: 'GET',      // AJUSTAR
-             auth: 'api-celulares'],
-            [nombre: 'Consulta celulares 3', url: 'https://api.empresa.com/v1/celulares/recurso3', metodo: 'GET',      // AJUSTAR
-             auth: 'api-celulares']
+             body: '{"soldAt": "{{fechaActual}}"}'],                                                                  // AJUSTAR: body completo
+            [nombre: 'Consulta celulares 2', url: 'https://api.empresa.com/v1/celulares/recurso2', metodo: 'POST',     // AJUSTAR
+             auth: 'api-celulares', headers: ['Content-Type': 'application/json'],
+             body: '{}'],                                                                                             // AJUSTAR: body de Postman
+            [nombre: 'Consulta celulares 3', url: 'https://api.empresa.com/v1/celulares/recurso3', metodo: 'POST',     // AJUSTAR
+             auth: 'api-celulares', headers: ['Content-Type': 'application/json'],
+             body: '{}']                                                                                              // AJUSTAR: body de Postman
         ]
     }
 
