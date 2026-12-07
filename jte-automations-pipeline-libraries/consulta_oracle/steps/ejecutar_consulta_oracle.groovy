@@ -43,22 +43,47 @@ ${consulta}
 EXIT
 """
 
+    // sqlplus: el del PATH del nodo, la ruta de config.sqlplus, o el de la herramienta de Jenkins config.herramientaOracle
+    // (Global Tool Configuration: Jenkins la instala en el nodo; se busca sqlplus dentro y sus librerías van en LD_LIBRARY_PATH)
+    def sqlplus = config.sqlplus ?: 'sqlplus'
+    def entorno = []
+    if (config.herramientaOracle) {
+        def home = tool(config.herramientaOracle)
+        def ruta = sh(
+            returnStdout: true,
+            script: """#!/bin/sh
+find '${home}' -name sqlplus -type f 2>/dev/null | head -1
+"""
+        ).trim()
+        if (ruta) {
+            def dir = ruta.substring(0, ruta.lastIndexOf('/'))
+            sqlplus = "'${ruta}'"
+            entorno = ["LD_LIBRARY_PATH+ORACLE=${dir}"]
+            echo "sqlplus de la herramienta '${config.herramientaOracle}': ${ruta}"
+        } else {
+            sqlplus = "'${home}/sqlplus'"     // no se encontró: la ejecución falla y el correo muestra el motivo
+            echo "❌ No se encontró sqlplus dentro de la herramienta '${config.herramientaOracle}' (${home})"
+        }
+    }
+
     // WHENEVER antes del CONNECT: si la conexión o la consulta fallan, sqlplus sale con código distinto de 0.
     // La clave va entre comillas dobles para admitir caracteres especiales.
     def codigo = 0
-    withCredentials([usernamePassword(credentialsId: config.credentialsId, usernameVariable: 'DB_USER', passwordVariable: 'DB_PASS')]) {
-        codigo = sh(
-            returnStatus: true,
-            script: """#!/bin/sh
+    withEnv(entorno) {
+        withCredentials([usernamePassword(credentialsId: config.credentialsId, usernameVariable: 'DB_USER', passwordVariable: 'DB_PASS')]) {
+            codigo = sh(
+                returnStatus: true,
+                script: """#!/bin/sh
 rm -f consulta_salida.html
-${config.sqlplus ?: 'sqlplus'} -S -L /nolog > consulta_salida.html 2>&1 <<FIN
+${sqlplus} -S -L /nolog > consulta_salida.html 2>&1 <<FIN
 WHENEVER SQLERROR EXIT SQL.SQLCODE
 WHENEVER OSERROR EXIT 9
 CONNECT \$DB_USER/"\$DB_PASS"@${destino}
 @consulta_bd.sql
 FIN
 """
-        )
+            )
+        }
     }
 
     def salida = fileExists('consulta_salida.html') ? readFile(file: 'consulta_salida.html', encoding: 'UTF-8') : ''

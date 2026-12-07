@@ -181,11 +181,14 @@ avisarlo explícitamente al usuario.
 
 - Config `bd/pipeline_config.groovy` con los bloques `consulta_oracle` y `notificacion_correo`; template `bd/bd.groovy`
   (`programar_ejecuciones()` → stage `BD: ejecutar consulta` → stage del correo).
-- **Requisito del nodo:** `sqlplus` (Oracle Instant Client + SQL*Plus) instalado y salida de red a `host:puerto`. Si no está en el PATH,
-  su ruta va en `sqlplus`. Probar a mano: `sqlplus -L usuario@//host:puerto/servicio`.
+- **sqlplus en el nodo:** el nodo no lo tiene instalado; se usa la herramienta de Jenkins (*Tools*) con Oracle Instant Client + SQL*Plus:
+  `herramientaOracle` = su *Name*. El step hace `tool(herramientaOracle)` (Jenkins la instala en el nodo), busca `sqlplus` dentro con
+  `find` y lo ejecuta con `withEnv(["LD_LIBRARY_PATH+ORACLE=<carpeta>"])`. Alternativas: `sqlplus` (ruta) o `sqlplus` en el PATH.
+  El nodo necesita además `libaio` (dependencia de Instant Client en Linux) y salida de red a `host:puerto`.
+  Probar en la Script Console del nodo: `println "sqlplus -V".execute().text`.
 - **Config:** `host`, `puerto`, `servicio` (conexión EZConnect `//host:puerto/servicio`), `credentialsId` (credencial **Username with
   password**: usuario y clave de la BD), `consulta` (el contenido del `.sql` entre `'''`), `zonaHoraria`, `hora`/`horaFin`,
-  `estadoSiFallan`; opcionales `nombreBD`, `formatoFechaActual`, `sqlplus`, `maxCaracteresLog`.
+  `estadoSiFallan`; opcionales `nombreBD`, `formatoFechaActual`, `sqlplus`, `herramientaOracle`, `maxCaracteresLog`.
 - **Fecha del día:** `{{fechaActual}}` en la consulta se reemplaza (como en los endpoints) con `TZ='<zonaHoraria>' date +'<formato>'`;
   en el SQL: `TO_DATE('{{fechaActual}}', 'YYYY-MM-DD')`.
 - **Step `ejecutar_consulta_oracle()`:** escribe `consulta_bd.sql` (`SET MARKUP HTML ON`, `PAGESIZE 50000`, `FEEDBACK OFF`,

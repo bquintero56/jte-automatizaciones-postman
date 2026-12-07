@@ -14,6 +14,7 @@ fields {
         nombreBD           = String    // nombre de la BD para el correo; ausente = //host:puerto/servicio
         formatoFechaActual = String    // formato de date para {{fechaActual}} ('%Y-%m-%d' por defecto)
         sqlplus            = String    // comando o ruta de sqlplus en el nodo ('sqlplus' por defecto)
+        herramientaOracle  = String    // nombre de la herramienta de Jenkins (Global Tool Configuration) con Instant Client + SQL*Plus
         maxCaracteresLog   = Integer   // máximo de caracteres de la salida en el log (2000 por defecto)
     }
 }

@@ -26,7 +26,8 @@ libraries {
         puerto        = 1521                                      // AJUSTAR si el listener usa otro puerto
         servicio      = 'SERVICIO'                                // AJUSTAR: service name de la BD
         credentialsId = 'oracle-bd'
-        // sqlplus    = '/opt/oracle/instantclient/sqlplus'       // descomentar si sqlplus no está en el PATH del nodo
+        // sqlplus: herramienta de Jenkins (Administrar Jenkins → Tools) con Oracle Instant Client + SQL*Plus; Jenkins la instala en el nodo
+        herramientaOracle = 'oracle-instant-client'               // AJUSTAR: el campo "Name" exacto de la herramienta en Jenkins
 
         // {{fechaActual}} en la consulta se reemplaza por la fecha del día en este formato de date (AAAA-MM-DD)
         formatoFechaActual = '%Y-%m-%d'
