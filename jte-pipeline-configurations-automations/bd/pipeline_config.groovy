@@ -1,0 +1,49 @@
+jte {
+    allow_scm_jenkinsfile = false
+    pipeline_template = 'bd/bd.groovy'
+}
+
+// El template usa execution.time, execution.units y jenkins_agent_label
+keywords {
+    execution {
+        time  = 15                                                    // tiempo máximo de la ejecución (incluye la consulta)
+        units = 'MINUTES'
+    }
+    jenkins_agent_label = 'linux-pro'                                 // AJUSTAR: nodo con sqlplus (Oracle Instant Client) y acceso a la BD
+}
+
+libraries {
+    consulta_oracle {
+        zonaHoraria    = 'America/Bogota'        // hora de Colombia: cron, fecha del correo y {{fechaActual}}
+        hora           = '09:00'                 // primera ejecución del día
+        horaFin        = '23:00'                 // última: cada hora de 9:00 a 23:00; a demanda: Build Now
+        estadoSiFallan = 'UNSTABLE'              // SUCCESS, UNSTABLE o FAILURE: color del build si la consulta falla
+
+        // Conexión: //host:puerto/servicio. Usuario y clave NO van aquí (el repo es público): credencial Jenkins
+        // "Username with password" con ID credentialsId (usuario = usuario de la BD, contraseña = clave de la BD).
+        nombreBD      = 'BD'                                      // AJUSTAR: nombre que se muestra en el correo
+        host          = 'oracle.empresa.com'                      // AJUSTAR: hostname
+        puerto        = 1521                                      // AJUSTAR si el listener usa otro puerto
+        servicio      = 'SERVICIO'                                // AJUSTAR: service name de la BD
+        credentialsId = 'oracle-bd'
+        // sqlplus    = '/opt/oracle/instantclient/sqlplus'       // descomentar si sqlplus no está en el PATH del nodo
+
+        // {{fechaActual}} en la consulta se reemplaza por la fecha del día en este formato de date (AAAA-MM-DD)
+        formatoFechaActual = '%Y-%m-%d'
+
+        // AJUSTAR: pegar el contenido del .sql entre ''' y '''. Donde va la fecha del día escribir {{fechaActual}}.
+        // Terminar la consulta con ; . Si el SQL tuviera una barra invertida (\), escribirla \\.
+        consulta = '''
+SELECT campo1, campo2, campo3
+FROM esquema.tabla
+WHERE TRUNC(campo_fecha) = TO_DATE('{{fechaActual}}', 'YYYY-MM-DD');
+'''
+    }
+
+    notificacion_correo {
+        destinatarios = 'persona1@empresa.com,persona2@empresa.com'   // AJUSTAR
+        copia         = ''                                            // CC separados por coma (opcional; '' = sin copia)
+        asuntoPrefijo = 'Monitoreo'
+        asuntoSufijo  = 'BD'
+    }
+}

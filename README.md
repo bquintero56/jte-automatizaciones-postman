@@ -16,10 +16,12 @@ jte-pipeline-configurations-automations/
 ├── validar-celulares/pipeline_config.groovy       token + 3 consultas (una con la fecha del día en el body)
 ├── health/pipeline_config.groovy                  10 GET sin autenticación, con proxy
 ├── drod/pipeline_config.groovy                    token OAuth + 3 GET con el token
-└── unica/pipeline_config.groovy                   1 GET sin autenticación, 3 veces al día
+├── unica/pipeline_config.groovy                   1 GET sin autenticación, 3 veces al día
+└── bd/pipeline_config.groovy                      consulta SQL en Oracle (sqlplus) con la fecha del día
 
 jte-automations-pipeline-libraries/
 ├── validar_endpoints/                             cron + curl a cada endpoint
+├── consulta_oracle/                               cron + consulta en Oracle con sqlplus
 └── notificacion_correo/                           correo con la tabla de resultados (con CC)
 
 jte-pipelines-template/
@@ -27,7 +29,8 @@ jte-pipelines-template/
 ├── validar-celulares/validar_celulares.groovy
 ├── health/health.groovy
 ├── drod/drod.groovy
-└── unica/unica.groovy
+├── unica/unica.groovy
+└── bd/bd.groovy
 ```
 
 ## Antes de ejecutar

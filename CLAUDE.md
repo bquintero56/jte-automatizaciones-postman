@@ -14,6 +14,8 @@ resultado: `OK` si coincide, `ERROR` si responde otro código o no responde.
 - **Pipeline – `health`**: misma librería; 10 URL con GET, **sin autenticación**, por el proxy de la config, ver §4C.
 - **Pipeline – `drod`**: misma librería; token OAuth (client credentials, POST a la Access Token URL) + 3 GET con el token, ver §4D.
 - **Pipeline – `unica`**: misma librería; 1 GET sin autenticación, por el proxy, 3 veces al día a horas fijas, ver §4E.
+- **Pipeline – `bd`**: **otra librería** (`consulta_oracle`): ejecuta una consulta SQL en Oracle con `sqlplus` desde el nodo (con
+  `{{fechaActual}}` = fecha del día) y envía su salida en el correo; cada hora de 9:00 a 23:00 hora Colombia, ver §4F.
 - Se esperan **bastantes validaciones**: la lista de endpoints vive en la config y crece sin tocar código.
 
 Regla general: **un endpoint con error NO detiene el resto ni impide el correo**. El color del build lo decide `estadoSiFallan`.
@@ -51,7 +53,8 @@ jte-pipeline-configurations-automations/
 ├── validar-celulares/pipeline_config.groovy          misma librería validar_endpoints; body con {{fechaActual}}
 ├── health/pipeline_config.groovy                     misma librería; 10 GET sin autenticación, con proxy
 ├── drod/pipeline_config.groovy                       misma librería; token OAuth + 3 GET
-└── unica/pipeline_config.groovy                      misma librería; 1 GET sin autenticación, 3 horas fijas al día
+├── unica/pipeline_config.groovy                      misma librería; 1 GET sin autenticación, 3 horas fijas al día
+└── bd/pipeline_config.groovy                         librería consulta_oracle; consulta SQL en Oracle con {{fechaActual}}
 
 jte-automations-pipeline-libraries/
 ├── validar_endpoints/
@@ -61,19 +64,27 @@ jte-automations-pipeline-libraries/
 │       ├── con_proxy.groovy                  entrega al bloque las opciones de proxy de curl (con credencial si aplica)
 │       ├── obtener_tokens_oauth.groovy       token OAuth 2.0 por cada entrada de config.autenticaciones
 │       └── validar_endpoints.groovy          curl a cada endpoint (con Bearer si tiene auth) y comparación del código
+├── consulta_oracle/
+│   ├── library_config.groovy
+│   └── steps/
+│       ├── programar_ejecuciones.groovy      COPIA del de validar_endpoints (si cambia uno, cambiar el otro)
+│       └── ejecutar_consulta_oracle.groovy   sqlplus en el nodo; devuelve la salida como tabla HTML
 └── notificacion_correo/
     ├── library_config.groovy                 destinatarios, copia (opcional), asunto
-    └── steps/enviar_correo_endpoints.groovy  correo con la tabla de resultados
+    └── steps/
+        ├── enviar_correo_endpoints.groovy    correo con la tabla de resultados de los endpoints
+        └── enviar_correo_consulta.groovy     correo con la salida de la consulta de BD
 
 jte-pipelines-template/
 ├── validar-endpoints/validar_endpoints.groovy
 ├── validar-celulares/validar_celulares.groovy        igual al de validar-endpoints (si cambia uno, revisar el otro)
 ├── health/health.groovy                              como validar-endpoints pero sin el stage de OAuth
 ├── drod/drod.groovy                                  igual al de validar-endpoints
-└── unica/unica.groovy                                igual al de health
+├── unica/unica.groovy                                igual al de health
+└── bd/bd.groovy                                      stage de la consulta + correo
 ```
 
-**Librería compartida:** `validar_endpoints` la usan las cuatro automatizaciones. Si un cambio en ella altera el comportamiento de alguna,
+**Librería compartida:** `validar_endpoints` la usan todas las automatizaciones HTTP (todas menos `bd`); `notificacion_correo`, todas. Si un cambio en ella altera el comportamiento de alguna,
 avisarlo explícitamente al usuario.
 
 ## 3. Convenciones técnicas (respetarlas al modificar)
@@ -165,6 +176,27 @@ avisarlo explícitamente al usuario.
 - 1 GET sin autenticación, espera 200, por el proxy de la config. Se ejecuta 3 veces al día: `hora = '08:00,13:00,18:00'` en
   `zonaHoraria` (valores de ejemplo) y a demanda con *Build Now*.
 - Pendiente del usuario: URL real, las 3 horas, zona horaria, proxy y destinatarios.
+
+## 4F. Pipeline – `bd` (Oracle)
+
+- Config `bd/pipeline_config.groovy` con los bloques `consulta_oracle` y `notificacion_correo`; template `bd/bd.groovy`
+  (`programar_ejecuciones()` → stage `BD: ejecutar consulta` → stage del correo).
+- **Requisito del nodo:** `sqlplus` (Oracle Instant Client + SQL*Plus) instalado y salida de red a `host:puerto`. Si no está en el PATH,
+  su ruta va en `sqlplus`. Probar a mano: `sqlplus -L usuario@//host:puerto/servicio`.
+- **Config:** `host`, `puerto`, `servicio` (conexión EZConnect `//host:puerto/servicio`), `credentialsId` (credencial **Username with
+  password**: usuario y clave de la BD), `consulta` (el contenido del `.sql` entre `'''`), `zonaHoraria`, `hora`/`horaFin`,
+  `estadoSiFallan`; opcionales `nombreBD`, `formatoFechaActual`, `sqlplus`, `maxCaracteresLog`.
+- **Fecha del día:** `{{fechaActual}}` en la consulta se reemplaza (como en los endpoints) con `TZ='<zonaHoraria>' date +'<formato>'`;
+  en el SQL: `TO_DATE('{{fechaActual}}', 'YYYY-MM-DD')`.
+- **Step `ejecutar_consulta_oracle()`:** escribe `consulta_bd.sql` (`SET MARKUP HTML ON`, `PAGESIZE 50000`, `FEEDBACK OFF`,
+  `DEFINE OFF`) y corre `sqlplus -S -L /nolog` con un heredoc: `WHENEVER SQLERROR EXIT SQL.SQLCODE` → `CONNECT $DB_USER/"$DB_PASS"@...`
+  → `@consulta_bd.sql`. La clave solo existe como variable de shell (`withCredentials`), nunca en Groovy, log ni línea de comandos.
+  ERROR = código de salida ≠ 0 o líneas `ORA-`/`SP2-`/`TNS-`. Toma la `<table>` que genera sqlplus y cuenta filas (`<tr>` − 1).
+  Devuelve `[ok, filas, tabla, detalle, fecha, fechaActual, baseDatos]`; aplica `estadoSiFallan` sin `error` (el correo se envía).
+- **Correo (`enviar_correo_consulta`):** asunto `<prefijo> <sufijo> - <N fila(s) | ERROR> - <fecha>`; cuerpo: saludo → resumen (BD,
+  fecha consultada, filas o el error) → la tabla con el mismo estilo que la de endpoints → `Saludos.`
+- Horario: cada hora de 09:00 a 23:00 hora de Colombia (`hora` + `horaFin`) y a demanda con *Build Now*.
+- Pendiente del usuario: host, servicio, puerto, credencial `oracle-bd`, la consulta real, `sqlplus` en el nodo, destinatarios.
 
 ## 5. Puntos a confirmar / pendientes
 
