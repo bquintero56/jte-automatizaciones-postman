@@ -2,7 +2,7 @@
 void call(Map r) {
     def estilo = 'border:1px solid #999;padding:6px 10px;'
 
-    // La tabla viene de sqlplus (SET MARKUP HTML): se le da el mismo estilo que a la tabla de endpoints
+    // La tabla viene de ejecutar_consulta_oracle (<table>/<th>/<td> sin estilo): se le da el mismo estilo que a la tabla de endpoints
     def tabla = (r.tabla ?: '')
         .replaceAll('<table[^>]*>', '<table style="border-collapse:collapse;font-size:13px;">')
         .replaceAll('<th[^>]*>', "<th style=\"${estilo}background:#eeeeee;text-align:left;\">")

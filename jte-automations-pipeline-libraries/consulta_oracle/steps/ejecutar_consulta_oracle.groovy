@@ -1,7 +1,8 @@
-// Ejecuta config.consulta en Oracle con sqlplus desde el nodo y devuelve la salida como tabla HTML para el correo.
+// Ejecuta config.consulta en Oracle desde el nodo con Java + el driver JDBC (ojdbc*.jar) de la herramienta de Jenkins
+// config.herramientaOracle (Oracle Instant Client Basic), y devuelve la salida como tabla HTML para el correo.
 // {{fechaActual}} en la consulta se reemplaza por la fecha del día (zonaHoraria + formatoFechaActual), como en los endpoints.
-// Usuario y clave: credencial Jenkins "Username with password" (config.credentialsId). Solo existen como variables de shell
-// dentro del heredoc de sqlplus: no pasan por Groovy, no salen en el log ni en la lista de procesos del nodo.
+// Usuario y clave: credencial Jenkins "Username with password" (config.credentialsId). Llegan al programa Java como variables de
+// entorno (DB_USER / DB_PASS): no pasan por Groovy, no salen en el log ni en la línea de comandos.
 // Devuelve [ok, filas, tabla, detalle, fecha, fechaActual, baseDatos].
 Map call() {
     // Fecha de la ejecución (correo) y fecha del día para {{fechaActual}}, en la zona horaria de la config
@@ -21,101 +22,76 @@ TZ='${config.zonaHoraria}' date +'${config.formatoFechaActual ?: '%Y-%m-%d'}'
 
     def destino   = "//${config.host}:${config.puerto}/${config.servicio}"
     def baseDatos = config.nombreBD ?: destino
+    def timeout   = config.timeoutSegundos ?: 300
 
-    // La consulta con la fecha del día; sqlplus necesita ; o / al final para ejecutarla
+    // La consulta con la fecha del día (el ; o / final lo quita el programa Java: JDBC no lo acepta)
     def consulta = config.consulta.toString().replace('{{fechaActual}}', fechaActual).trim()
-    if (!(consulta.endsWith(';') || consulta.endsWith('/'))) {
-        consulta += ';'
-    }
 
     echo "Base de datos: ${baseDatos} (${destino}) | Fecha: ${fecha} | {{fechaActual}} = ${fechaActual}"
     echo "Consulta a ejecutar:\n${consulta}"
 
-    // Script de sqlplus: salida en tabla HTML, sin paginar, sin sustitución de & (DEFINE OFF)
-    writeFile file: 'consulta_bd.sql', text: """SET MARKUP HTML ON ENTMAP ON PREFORMAT OFF
-SET PAGESIZE 50000
-SET LINESIZE 32767
-SET FEEDBACK OFF
-SET VERIFY OFF
-SET DEFINE OFF
-SET ECHO OFF
-${consulta}
-EXIT
+    // Driver JDBC: Jenkins instala la herramienta en el nodo y se busca el ojdbc*.jar dentro (ojdbc8 antes que ojdbc11: sirve con Java 8+)
+    def home   = tool(config.herramientaOracle)
+    def driver = sh(
+        returnStdout: true,
+        script: """#!/bin/sh
+find '${home}' -name 'ojdbc*.jar' -type f 2>/dev/null | sort | tail -1
 """
+    ).trim()
 
-    // sqlplus: el del PATH del nodo, la ruta de config.sqlplus, o el de la herramienta de Jenkins config.herramientaOracle
-    // (Global Tool Configuration: Jenkins la instala en el nodo; se busca sqlplus dentro y sus librerías van en LD_LIBRARY_PATH)
-    def sqlplus = config.sqlplus ?: 'sqlplus'
-    def entorno = []
-    if (config.herramientaOracle) {
-        def home = tool(config.herramientaOracle)
-        def ruta = sh(
-            returnStdout: true,
-            script: """#!/bin/sh
-find '${home}' -name sqlplus -type f 2>/dev/null | head -1
-"""
-        ).trim()
-        if (ruta) {
-            def dir = ruta.substring(0, ruta.lastIndexOf('/'))
-            sqlplus = "'${ruta}'"
-            entorno = ["LD_LIBRARY_PATH+ORACLE=${dir}"]
-            echo "sqlplus de la herramienta '${config.herramientaOracle}': ${ruta}"
-        } else {
-            sqlplus = "'${home}/sqlplus'"     // no se encontró: la ejecución falla y el correo muestra el motivo
-            echo "❌ No se encontró sqlplus dentro de la herramienta '${config.herramientaOracle}' (${home})"
-        }
+    // Java: el de config.herramientaJava (JDK de Jenkins), el de config.java (ruta) o el del PATH del nodo. Requiere Java 11+ (JDK)
+    def java = config.java ?: 'java'
+    if (config.herramientaJava) {
+        java = "${tool(config.herramientaJava)}/bin/java"
     }
 
-    // WHENEVER antes del CONNECT: si la conexión o la consulta fallan, sqlplus sale con código distinto de 0.
-    // La clave va entre comillas dobles para admitir caracteres especiales.
     def codigo = 0
-    withEnv(entorno) {
+    def salida = ''
+    if (!driver) {
+        codigo = 1
+        salida = "No se encontró el driver JDBC (ojdbc*.jar) dentro de la herramienta '${config.herramientaOracle}' (${home})"
+    } else {
+        echo "Driver JDBC: ${driver} | Java: ${java}"
+
+        writeFile file: 'consulta_bd.sql', text: consulta
+        writeFile file: 'ConsultaOracle.java', text: programaJava()
+
+        // java Archivo.java (Java 11+) compila y ejecuta en un paso. La tabla queda en consulta_salida.html; los errores, en la salida
         withCredentials([usernamePassword(credentialsId: config.credentialsId, usernameVariable: 'DB_USER', passwordVariable: 'DB_PASS')]) {
             codigo = sh(
                 returnStatus: true,
                 script: """#!/bin/sh
-rm -f consulta_salida.html
-${sqlplus} -S -L /nolog > consulta_salida.html 2>&1 <<FIN
-WHENEVER SQLERROR EXIT SQL.SQLCODE
-WHENEVER OSERROR EXIT 9
-CONNECT \$DB_USER/"\$DB_PASS"@${destino}
-@consulta_bd.sql
-FIN
+rm -f consulta_salida.html consulta_log.txt
+'${java}' -cp '${driver}' ConsultaOracle.java 'jdbc:oracle:thin:@${destino}' consulta_bd.sql consulta_salida.html ${timeout} \\
+    > consulta_log.txt 2>&1
 """
             )
         }
+        salida = fileExists('consulta_log.txt') ? readFile(file: 'consulta_log.txt', encoding: 'UTF-8').trim() : ''
     }
 
-    def salida = fileExists('consulta_salida.html') ? readFile(file: 'consulta_salida.html', encoding: 'UTF-8') : ''
-
-    // Errores de Oracle / sqlplus / red (ORA-, SP2-, TNS-) o del shell (ej. sqlplus no instalado)
-    def lineasError = salida.readLines().findAll { it ==~ /.*(ORA|SP2|TNS)-\d+.*/ }.collect { it.replaceAll('<[^>]*>', '').trim() }
-    def ok = (codigo == 0 && !lineasError)
-
-    // Tabla HTML que genera sqlplus: de la primera <table a la última </table>; filas = <tr> menos la de encabezados
-    def ini   = salida.indexOf('<table')
-    def fin   = salida.lastIndexOf('</table>')
-    def tabla = (ok && ini >= 0 && fin > ini) ? salida.substring(ini, fin + '</table>'.length()) : ''
+    def tabla = (codigo == 0 && fileExists('consulta_salida.html')) ? readFile(file: 'consulta_salida.html', encoding: 'UTF-8').trim() : ''
+    def ok    = (codigo == 0)
     def filas = tabla ? Math.max(tabla.split('<tr').length - 2, 0) : 0
 
     def detalle = ''
     if (!ok) {
-        def texto = lineasError ? lineasError.join('\n') : salida.replaceAll('<[^>]*>', '').trim()
-        if (texto.length() > 1000) {
-            texto = texto.substring(0, 1000) + ' ...'
-        }
-        detalle = "sqlplus terminó con código ${codigo}" + (texto ? ": ${texto}" : '')
+        def texto = salida.length() > 1000 ? salida.substring(0, 1000) + ' ...' : salida
+        detalle = "La consulta terminó con código ${codigo}" + (texto ? ": ${texto}" : '')
+    } else if (!tabla) {
+        detalle = salida ?: 'La sentencia no devolvió filas'     // ej. un UPDATE: FILAS_AFECTADAS=n
     } else if (filas == 0) {
         detalle = 'La consulta no devolvió filas'
     }
 
     // Salida en el log como texto (sin etiquetas HTML), recortada
-    def textoLog = salida.replaceAll('<[^>]*>', ' ').replaceAll('&nbsp;', ' ').replaceAll('[ \t]+', ' ').replaceAll('\n\\s*\n+', '\n').trim()
+    def textoLog = tabla.replaceAll('</t[hd]>', ' | ').replaceAll('<[^>]*>', '').replaceAll('&lt;', '<').replaceAll('&gt;', '>')
+        .replaceAll('&amp;', '&').replaceAll('\n\\s*\n+', '\n').trim()
     def max = config.maxCaracteresLog ?: 2000
     if (textoLog.length() > max) {
         textoLog = textoLog.substring(0, max) + "\n... (recortado: ${textoLog.length()} caracteres en total)"
     }
-    echo "Salida de la consulta:\n${textoLog ?: '(vacía)'}"
+    echo "Salida de la consulta:\n${textoLog ?: (salida ?: '(vacía)')}"
 
     echo "=========== RESUMEN ==========="
     if (ok) {
@@ -146,4 +122,75 @@ FIN
         fechaActual: fechaActual,
         baseDatos:   baseDatos
     ]
+}
+
+// Programa Java que ejecuta la consulta por JDBC y escribe el resultado como tabla HTML.
+// Argumentos: url JDBC, archivo con la consulta, archivo de salida HTML, timeout en segundos. Usuario/clave: DB_USER / DB_PASS.
+// Si falla, imprime el mensaje de Oracle (ORA-xxxxx) y sale con código 1. (Sin barras invertidas: va dentro de un texto Groovy.)
+String programaJava() {
+    return '''
+import java.io.FileOutputStream;
+import java.io.OutputStreamWriter;
+import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
+import java.sql.Statement;
+
+public class ConsultaOracle {
+    public static void main(String[] args) {
+        try {
+            String sql = new String(Files.readAllBytes(Paths.get(args[1])), StandardCharsets.UTF_8).trim();
+            while (sql.endsWith(";") || sql.endsWith("/")) {
+                sql = sql.substring(0, sql.length() - 1).trim();
+            }
+            int timeout = Integer.parseInt(args[3]);
+            DriverManager.setLoginTimeout(timeout);
+
+            try (Connection c = DriverManager.getConnection(args[0], System.getenv("DB_USER"), System.getenv("DB_PASS"));
+                 Statement st = c.createStatement()) {
+                st.setQueryTimeout(timeout);
+                if (!st.execute(sql)) {
+                    System.out.println("FILAS_AFECTADAS=" + st.getUpdateCount());
+                    return;
+                }
+                try (ResultSet rs = st.getResultSet();
+                     PrintWriter out = new PrintWriter(new OutputStreamWriter(new FileOutputStream(args[2]), StandardCharsets.UTF_8))) {
+                    ResultSetMetaData md = rs.getMetaData();
+                    int n = md.getColumnCount();
+                    out.println("<table>");
+                    out.print("<tr>");
+                    for (int i = 1; i <= n; i++) {
+                        out.print("<th>" + esc(md.getColumnLabel(i)) + "</th>");
+                    }
+                    out.println("</tr>");
+                    int filas = 0;
+                    while (rs.next()) {
+                        out.print("<tr>");
+                        for (int i = 1; i <= n; i++) {
+                            String v = rs.getString(i);
+                            out.print("<td>" + (v == null ? "" : esc(v)) + "</td>");
+                        }
+                        out.println("</tr>");
+                        filas++;
+                    }
+                    out.println("</table>");
+                    System.out.println("FILAS=" + filas);
+                }
+            }
+        } catch (Exception e) {
+            System.out.println(e.getClass().getSimpleName() + ": " + e.getMessage());
+            System.exit(1);
+        }
+    }
+
+    static String esc(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+}
+'''
 }

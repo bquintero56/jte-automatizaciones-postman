@@ -17,11 +17,11 @@ jte-pipeline-configurations-automations/
 ├── health/pipeline_config.groovy                  10 GET sin autenticación, con proxy
 ├── drod/pipeline_config.groovy                    token OAuth + 3 GET con el token
 ├── unica/pipeline_config.groovy                   1 GET sin autenticación, 3 veces al día
-└── bd/pipeline_config.groovy                      consulta SQL en Oracle (sqlplus) con la fecha del día
+└── bd/pipeline_config.groovy                      consulta SQL en Oracle (Java + JDBC) con la fecha del día
 
 jte-automations-pipeline-libraries/
 ├── validar_endpoints/                             cron + curl a cada endpoint
-├── consulta_oracle/                               cron + consulta en Oracle con sqlplus
+├── consulta_oracle/                               cron + consulta en Oracle con Java + JDBC
 └── notificacion_correo/                           correo con la tabla de resultados (con CC)
 
 jte-pipelines-template/

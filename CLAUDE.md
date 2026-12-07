@@ -14,7 +14,7 @@ resultado: `OK` si coincide, `ERROR` si responde otro código o no responde.
 - **Pipeline – `health`**: misma librería; 10 URL con GET, **sin autenticación**, por el proxy de la config, ver §4C.
 - **Pipeline – `drod`**: misma librería; token OAuth (client credentials, POST a la Access Token URL) + 3 GET con el token, ver §4D.
 - **Pipeline – `unica`**: misma librería; 1 GET sin autenticación, por el proxy, 3 veces al día a horas fijas, ver §4E.
-- **Pipeline – `bd`**: **otra librería** (`consulta_oracle`): ejecuta una consulta SQL en Oracle con `sqlplus` desde el nodo (con
+- **Pipeline – `bd`**: **otra librería** (`consulta_oracle`): ejecuta una consulta SQL en Oracle por JDBC (Java) desde el nodo (con
   `{{fechaActual}}` = fecha del día) y envía su salida en el correo; cada hora de 9:00 a 23:00 hora Colombia, ver §4F.
 - Se esperan **bastantes validaciones**: la lista de endpoints vive en la config y crece sin tocar código.
 
@@ -68,7 +68,7 @@ jte-automations-pipeline-libraries/
 │   ├── library_config.groovy
 │   └── steps/
 │       ├── programar_ejecuciones.groovy      COPIA del de validar_endpoints (si cambia uno, cambiar el otro)
-│       └── ejecutar_consulta_oracle.groovy   sqlplus en el nodo; devuelve la salida como tabla HTML
+│       └── ejecutar_consulta_oracle.groovy   Java + JDBC (ojdbc de la herramienta Jenkins); salida como tabla HTML
 └── notificacion_correo/
     ├── library_config.groovy                 destinatarios, copia (opcional), asunto
     └── steps/
@@ -181,25 +181,27 @@ avisarlo explícitamente al usuario.
 
 - Config `bd/pipeline_config.groovy` con los bloques `consulta_oracle` y `notificacion_correo`; template `bd/bd.groovy`
   (`programar_ejecuciones()` → stage `BD: ejecutar consulta` → stage del correo).
-- **sqlplus en el nodo:** el nodo no lo tiene instalado; se usa la herramienta de Jenkins (*Tools*) con Oracle Instant Client + SQL*Plus:
-  `herramientaOracle` = su *Name*. El step hace `tool(herramientaOracle)` (Jenkins la instala en el nodo), busca `sqlplus` dentro con
-  `find` y lo ejecuta con `withEnv(["LD_LIBRARY_PATH+ORACLE=<carpeta>"])`. Alternativas: `sqlplus` (ruta) o `sqlplus` en el PATH.
-  El nodo necesita además `libaio` (dependencia de Instant Client en Linux) y salida de red a `host:puerto`.
-  Probar en la Script Console del nodo: `println "sqlplus -V".execute().text`.
-- **Config:** `host`, `puerto`, `servicio` (conexión EZConnect `//host:puerto/servicio`), `credentialsId` (credencial **Username with
-  password**: usuario y clave de la BD), `consulta` (el contenido del `.sql` entre `'''`), `zonaHoraria`, `hora`/`horaFin`,
-  `estadoSiFallan`; opcionales `nombreBD`, `formatoFechaActual`, `sqlplus`, `herramientaOracle`, `maxCaracteresLog`.
+- **Conexión por JDBC con Java (no sqlplus):** el nodo no tiene sqlplus y la herramienta de Jenkins `oracle-instant-client-x64`
+  (*Tools*) es solo el paquete **Basic**, que trae el driver `ojdbc*.jar`. El step hace `tool(herramientaOracle)` (Jenkins la instala
+  en el nodo), busca el `ojdbc*.jar` con `find` (ojdbc8 antes que ojdbc11) y ejecuta `java -cp <jar> ConsultaOracle.java ...`
+  (modo *single-file source* de Java 11+: compila y corre en un paso; requiere **JDK 11+**). Java: `herramientaJava` (JDK de *Tools*),
+  `java` (ruta) o el `java` del PATH del nodo. URL JDBC thin: `jdbc:oracle:thin:@//host:puerto/servicio` (no necesita librerías nativas).
+- **Config:** `host`, `puerto`, `servicio`, `credentialsId` (credencial **Username with password**: usuario y clave de la BD),
+  `herramientaOracle`, `consulta` (el contenido del `.sql` entre `'''`, **una sola sentencia**; el `;` final se quita), `zonaHoraria`,
+  `hora`/`horaFin`, `estadoSiFallan`; opcionales `nombreBD`, `formatoFechaActual`, `timeoutSegundos` (300), `java`, `herramientaJava`,
+  `maxCaracteresLog`.
 - **Fecha del día:** `{{fechaActual}}` en la consulta se reemplaza (como en los endpoints) con `TZ='<zonaHoraria>' date +'<formato>'`;
   en el SQL: `TO_DATE('{{fechaActual}}', 'YYYY-MM-DD')`.
-- **Step `ejecutar_consulta_oracle()`:** escribe `consulta_bd.sql` (`SET MARKUP HTML ON`, `PAGESIZE 50000`, `FEEDBACK OFF`,
-  `DEFINE OFF`) y corre `sqlplus -S -L /nolog` con un heredoc: `WHENEVER SQLERROR EXIT SQL.SQLCODE` → `CONNECT $DB_USER/"$DB_PASS"@...`
-  → `@consulta_bd.sql`. La clave solo existe como variable de shell (`withCredentials`), nunca en Groovy, log ni línea de comandos.
-  ERROR = código de salida ≠ 0 o líneas `ORA-`/`SP2-`/`TNS-`. Toma la `<table>` que genera sqlplus y cuenta filas (`<tr>` − 1).
+- **Step `ejecutar_consulta_oracle()`:** escribe `consulta_bd.sql` y `ConsultaOracle.java` (el código Java está en `programaJava()` del
+  mismo step, **sin barras invertidas** porque va dentro de un texto Groovy `'''`). El programa lee usuario y clave de las variables
+  de entorno `DB_USER`/`DB_PASS` (`withCredentials`; nunca en Groovy, log ni línea de comandos), aplica `timeoutSegundos` al login y a
+  la consulta, escribe `consulta_salida.html` (`<table>` con `<th>` por columna y `<tr><td>` por fila, HTML escapado) e imprime
+  `FILAS=n`. Si falla imprime `Excepción: mensaje` (con el `ORA-xxxxx`) y sale con código 1. ERROR = código ≠ 0 o sin `ojdbc*.jar`.
   Devuelve `[ok, filas, tabla, detalle, fecha, fechaActual, baseDatos]`; aplica `estadoSiFallan` sin `error` (el correo se envía).
 - **Correo (`enviar_correo_consulta`):** asunto `<prefijo> <sufijo> - <N fila(s) | ERROR> - <fecha>`; cuerpo: saludo → resumen (BD,
   fecha consultada, filas o el error) → la tabla con el mismo estilo que la de endpoints → `Saludos.`
 - Horario: cada hora de 09:00 a 23:00 hora de Colombia (`hora` + `horaFin`) y a demanda con *Build Now*.
-- Pendiente del usuario: host, servicio, puerto, credencial `oracle-bd`, la consulta real, `sqlplus` en el nodo, destinatarios.
+- Pendiente del usuario: host, servicio, puerto, credencial `oracle-bd`, la consulta real, versión de Java del nodo, destinatarios.
 
 ## 5. Puntos a confirmar / pendientes
 
@@ -229,6 +231,7 @@ avisarlo explícitamente al usuario.
 - Conserva el formato de log con ✅ / ❌ y el resumen final.
 - Si cambias el contrato de datos (claves del mapa que devuelve `validar_endpoints`), actualiza también el step de correo y este documento.
 - No hay Jenkins en el entorno de desarrollo: revisa la sintaxis con cuidado y explica cómo probar cada cambio.
-- **Flujo de trabajo pedido por el usuario:** después de cada cambio, **commit y push** a `main`
-  (https://github.com/bquintero56/jte-automatizaciones-postman, autor `bquintero <bquintero56@gmail.com>`) y **decir qué archivos se
-  crearon, modificaron o borraron**, con lo que cambió en cada uno, para que pueda replicarlos.
+- **Flujo de trabajo pedido por el usuario:** hacer los cambios **solo en local** y **decir qué archivos se crearon, modificaron o
+  borraron**, con lo que cambió en cada uno, para que pueda revisarlos y replicarlos. **No hacer commit ni push hasta que el usuario
+  lo apruebe y lo pida** ("súbelo a GitHub"). Entonces: commit y push a `main`
+  (https://github.com/bquintero56/jte-automatizaciones-postman, autor `bquintero <bquintero56@gmail.com>`).

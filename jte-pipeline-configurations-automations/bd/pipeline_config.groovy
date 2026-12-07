@@ -9,7 +9,7 @@ keywords {
         time  = 15                                                    // tiempo máximo de la ejecución (incluye la consulta)
         units = 'MINUTES'
     }
-    jenkins_agent_label = 'linux-pro'                                 // AJUSTAR: nodo con sqlplus (Oracle Instant Client) y acceso a la BD
+    jenkins_agent_label = 'linux-pro'                                 // AJUSTAR: nodo con Java 11+ y acceso a la BD
 }
 
 libraries {
@@ -26,14 +26,17 @@ libraries {
         puerto        = 1521                                      // AJUSTAR si el listener usa otro puerto
         servicio      = 'SERVICIO'                                // AJUSTAR: service name de la BD
         credentialsId = 'oracle-bd'
-        // sqlplus: herramienta de Jenkins (Administrar Jenkins → Tools) con Oracle Instant Client + SQL*Plus; Jenkins la instala en el nodo
-        herramientaOracle = 'oracle-instant-client'               // AJUSTAR: el campo "Name" exacto de la herramienta en Jenkins
+        // La consulta se ejecuta con Java + el driver JDBC (ojdbc*.jar) de la herramienta Oracle Instant Client de Jenkins
+        // (Administrar Jenkins → Tools); Jenkins la instala en el nodo. Java 11+: el del PATH del nodo, o una herramienta JDK.
+        herramientaOracle = 'oracle-instant-client-x64'           // el campo "Name" exacto de la herramienta en Jenkins
+        // herramientaJava = 'jdk17'                              // descomentar si el java del nodo es menor a 11: "Name" de un JDK en Tools
+        timeoutSegundos   = 300                                   // tiempo máximo de conexión y de la consulta
 
         // {{fechaActual}} en la consulta se reemplaza por la fecha del día en este formato de date (AAAA-MM-DD)
         formatoFechaActual = '%Y-%m-%d'
 
         // AJUSTAR: pegar el contenido del .sql entre ''' y '''. Donde va la fecha del día escribir {{fechaActual}}.
-        // Terminar la consulta con ; . Si el SQL tuviera una barra invertida (\), escribirla \\.
+        // Una sola sentencia (un SELECT); el ; final es opcional. Si el SQL tuviera una barra invertida (\), escribirla \\.
         consulta = '''
 SELECT campo1, campo2, campo3
 FROM esquema.tabla
