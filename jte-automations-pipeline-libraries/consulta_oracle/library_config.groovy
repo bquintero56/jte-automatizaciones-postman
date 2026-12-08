@@ -13,7 +13,7 @@ fields {
     optional {
         horaFin            = String    // HH:mm: con él se ejecuta cada hora desde hora hasta horaFin
         nombreBD           = String    // nombre de la BD para el correo; ausente = //host:puerto/servicio
-        formatoFechaActual = String    // formato de date para {{fechaActual}} ('%Y-%m-%d' por defecto)
+        formatoFechaActual = String    // formato de date para {{fechaActual}} y {{ultimoDiaAnio}} ('%Y-%m-%d' por defecto)
         timeoutSegundos    = Integer   // tiempo máximo de conexión y de la consulta (300 por defecto)
         java               = String    // comando o ruta de java en el nodo ('java' por defecto; Java 11+)
         herramientaJava    = String    // nombre de una herramienta JDK de Jenkins (11+); tiene prioridad sobre java

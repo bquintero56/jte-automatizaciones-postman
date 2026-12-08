@@ -192,6 +192,9 @@ avisarlo explícitamente al usuario.
   `maxCaracteresLog`.
 - **Fecha del día:** `{{fechaActual}}` en la consulta se reemplaza (como en los endpoints) con `TZ='<zonaHoraria>' date +'<formato>'`;
   en el SQL: `TO_DATE('{{fechaActual}}', 'YYYY-MM-DD')`.
+- **Último día del año:** `{{ultimoDiaAnio}}` = 31 de diciembre del año en curso (año de hoy en `zonaHoraria`), mismo `formatoFechaActual`:
+  `anio=$(TZ=... date +%Y); date -d "${anio}-12-31" +'<formato>'` (GNU date del nodo Linux). Ej.: el 2026-12-07 → 2026-12-31; el
+  2027-01-01 → 2027-12-31. Solo en `consulta_oracle` (no en `validar_endpoints`).
 - **Step `ejecutar_consulta_oracle()`:** escribe `consulta_bd.sql` y `ConsultaOracle.java` (el código Java está en `programaJava()` del
   mismo step, **sin barras invertidas** porque va dentro de un texto Groovy `'''`). El programa lee usuario y clave de las variables
   de entorno `DB_USER`/`DB_PASS` (`withCredentials`; nunca en Groovy, log ni línea de comandos), aplica `timeoutSegundos` al login y a

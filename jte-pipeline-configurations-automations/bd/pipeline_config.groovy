@@ -32,15 +32,19 @@ libraries {
         // herramientaJava = 'jdk17'                              // descomentar si el java del nodo es menor a 11: "Name" de un JDK en Tools
         timeoutSegundos   = 300                                   // tiempo máximo de conexión y de la consulta
 
-        // {{fechaActual}} en la consulta se reemplaza por la fecha del día en este formato de date (AAAA-MM-DD)
+        // Fechas que se calculan en cada ejecución (hora de zonaHoraria) y se reemplazan en la consulta, en este formato de date:
+        //   {{fechaActual}}   → la fecha del día              (ej. 2026-12-07)
+        //   {{ultimoDiaAnio}} → el 31 de diciembre de este año (ej. 2026-12-31; desde el 2027-01-01 será 2027-12-31)
         formatoFechaActual = '%Y-%m-%d'
 
-        // AJUSTAR: pegar el contenido del .sql entre ''' y '''. Donde va la fecha del día escribir {{fechaActual}}.
+        // AJUSTAR: pegar el contenido del .sql entre ''' y '''. Donde va la fecha del día escribir {{fechaActual}}
+        // y donde va el último día del año, {{ultimoDiaAnio}}.
         // Una sola sentencia (un SELECT); el ; final es opcional. Si el SQL tuviera una barra invertida (\), escribirla \\.
         consulta = '''
 SELECT campo1, campo2, campo3
 FROM esquema.tabla
-WHERE TRUNC(campo_fecha) = TO_DATE('{{fechaActual}}', 'YYYY-MM-DD');
+WHERE TRUNC(campo_fecha) = TO_DATE('{{fechaActual}}', 'YYYY-MM-DD')
+  AND TRUNC(campo_vigencia) <= TO_DATE('{{ultimoDiaAnio}}', 'YYYY-MM-DD');
 '''
     }
 

@@ -1,6 +1,7 @@
 // Ejecuta config.consulta en Oracle desde el nodo con Java + el driver JDBC (ojdbc*.jar) de la herramienta de Jenkins
 // config.herramientaOracle (Oracle Instant Client Basic), y devuelve la salida como tabla HTML para el correo.
-// {{fechaActual}} en la consulta se reemplaza por la fecha del día (zonaHoraria + formatoFechaActual), como en los endpoints.
+// {{fechaActual}} en la consulta se reemplaza por la fecha del día (zonaHoraria + formatoFechaActual), como en los endpoints,
+// y {{ultimoDiaAnio}} por el 31 de diciembre del año en curso (mismo formato).
 // Usuario y clave: credencial Jenkins "Username with password" (config.credentialsId). Llegan al programa Java como variables de
 // entorno (DB_USER / DB_PASS): no pasan por Groovy, no salen en el log ni en la línea de comandos.
 // Devuelve [ok, filas, tabla, detalle, fecha, fechaActual, baseDatos].
@@ -20,14 +21,27 @@ TZ='${config.zonaHoraria}' date +'${config.formatoFechaActual ?: '%Y-%m-%d'}'
 """
     ).trim()
 
+    // Último día del año en curso para {{ultimoDiaAnio}} (año de la fecha de hoy en zonaHoraria + 12-31), en el mismo formato.
+    // Ej.: ejecutado el 2026-12-07 → 2026-12-31; ejecutado el 2027-01-01 → 2027-12-31
+    def ultimoDiaAnio = sh(
+        returnStdout: true,
+        script: """#!/bin/sh
+anio=\$(TZ='${config.zonaHoraria}' date +'%Y')
+date -d "\${anio}-12-31" +'${config.formatoFechaActual ?: '%Y-%m-%d'}'
+"""
+    ).trim()
+
     def destino   = "//${config.host}:${config.puerto}/${config.servicio}"
     def baseDatos = config.nombreBD ?: destino
     def timeout   = config.timeoutSegundos ?: 300
 
     // La consulta con la fecha del día (el ; o / final lo quita el programa Java: JDBC no lo acepta)
-    def consulta = config.consulta.toString().replace('{{fechaActual}}', fechaActual).trim()
+    def consulta = config.consulta.toString()
+        .replace('{{fechaActual}}', fechaActual)
+        .replace('{{ultimoDiaAnio}}', ultimoDiaAnio)
+        .trim()
 
-    echo "Base de datos: ${baseDatos} (${destino}) | Fecha: ${fecha} | {{fechaActual}} = ${fechaActual}"
+    echo "Base de datos: ${baseDatos} (${destino}) | Fecha: ${fecha} | {{fechaActual}} = ${fechaActual} | {{ultimoDiaAnio}} = ${ultimoDiaAnio}"
     echo "Consulta a ejecutar:\n${consulta}"
 
     // Driver JDBC: Jenkins instala la herramienta en el nodo y se busca el ojdbc*.jar dentro (ojdbc8 antes que ojdbc11: sirve con Java 8+)
