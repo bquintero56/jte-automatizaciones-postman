@@ -147,7 +147,7 @@ avisarlo explícitamente al usuario.
   coma (`08:00,13:00,18:00` = una línea de cron por hora); con `horaFin` (opcional, HH:mm) se ejecuta
   cada hora desde `hora` hasta `horaFin` (cron `m h1-h2 * * *`). Cada ejecución valida **todos** los endpoints.
 - **Desechar ejecuciones antiguas (`ejecucionesAGuardar`, opcional):** `programar_ejecuciones()` agrega
-  `buildDiscarder(logRotator(numToKeepStr: N))` en la **misma** llamada a `properties()` que el cron (cada `properties()`
+  `buildDiscarder(logRotator(daysToKeepStr: '15', numToKeepStr: N))` (los 15 días están fijos en el step, no en la config) en la **misma** llamada a `properties()` que el cron (cada `properties()`
   reemplaza todas las propiedades del job). Todas las configs tienen `20`. Aplica también a `consulta_oracle` (bd, bd2).
 - **Step `validar_endpoints()`**: por endpoint devuelve `[nombre, metodo, url, esperado, codigo, tiempoMs, estatus, detalle, fecha]`.
 - **Correo (`enviar_correo_endpoints`)**: se envía **siempre**.

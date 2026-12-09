@@ -3,7 +3,8 @@
 // - hora '08:00'                         → una vez al día a las 8:00.
 // - hora '08:00,13:00,18:00'             → todos los días a cada una de esas horas (separadas por coma).
 // - hora '08:00' y horaFin '23:00'       → cada hora de 8:00 a 23:00, en el minuto de hora (solo con una hora).
-// Con ejecucionesAGuardar (ej. 20) Jenkins desecha las ejecuciones antiguas y deja solo las N últimas.
+// Con ejecucionesAGuardar (ej. 20) Jenkins desecha las ejecuciones antiguas: deja las N últimas y ninguna de más de
+// 15 días (diasAGuardar, fijo aquí, igual para todas las automatizaciones; no va en la config).
 void call() {
     def lista = String.valueOf(config.hora).split(',')
     def lineas = []
@@ -31,12 +32,13 @@ void call() {
     // properties() reemplaza todas las propiedades del job: el descarte y el cron van en la misma llamada
     def propiedades = []
     if (config.ejecucionesAGuardar) {
+        def diasAGuardar = '15'   // fijo para todas las automatizaciones (no va en la config)
         def n = String.valueOf(config.ejecucionesAGuardar)
         if (!(n ==~ /\d+/) || n.toInteger() < 1) {
             error "ejecucionesAGuardar no válido en la configuración: '${n}'. Debe ser un entero mayor que 0 (ej. 20)"
         }
-        echo "Desechar ejecuciones antiguas: se guardan las últimas ${n}"
-        propiedades << buildDiscarder(logRotator(numToKeepStr: n))
+        echo "Desechar ejecuciones antiguas: se guardan las últimas ${n}, máximo ${diasAGuardar} días"
+        propiedades << buildDiscarder(logRotator(daysToKeepStr: diasAGuardar, numToKeepStr: n))
     }
     propiedades << pipelineTriggers([cron(expresion)])
     properties(propiedades)
