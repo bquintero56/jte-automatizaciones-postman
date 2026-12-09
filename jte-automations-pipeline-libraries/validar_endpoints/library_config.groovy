@@ -9,6 +9,7 @@ fields {
     }
     optional {
         horaFin                = String    // HH:mm: con él se ejecuta cada hora desde hora hasta horaFin; ausente = una vez al día a hora
+        ejecucionesAGuardar = Integer   // ej. 20: desechar ejecuciones antiguas y guardar solo las N últimas; ausente = guarda todas
         autenticaciones        = List     // OAuth 2.0: [nombre, tokenUrl, credentialsId, scope, grantType, usarProxy]; ausente = sin OAuth
         proxy                  = String    // http://host:puerto; vacío o ausente = sin proxy
         proxyCredentialsId     = String    // credencial "Username with password" si el proxy pide usuario; vacío = sin usuario

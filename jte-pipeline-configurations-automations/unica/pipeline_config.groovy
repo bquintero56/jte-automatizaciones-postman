@@ -17,6 +17,7 @@ libraries {
     validar_endpoints {
         zonaHoraria     = 'America/Bogota'           // AJUSTAR: zona de las horas (America/Bogota = Colombia, America/Mexico_City = México)
         hora            = '08:00,13:00,18:00'        // AJUSTAR: las 3 horas del día (HH:mm separadas por coma); a demanda: Build Now
+        ejecucionesAGuardar = 20       // desechar ejecuciones antiguas: Jenkins guarda solo las últimas 20
         codigoEsperado  = 200                        // la consulta espera 200
         timeoutSegundos = 30
         estadoSiFallan  = 'UNSTABLE'                 // SUCCESS, UNSTABLE o FAILURE: color del build si la consulta falla

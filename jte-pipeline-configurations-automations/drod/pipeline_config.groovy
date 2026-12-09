@@ -18,6 +18,7 @@ libraries {
         zonaHoraria     = 'America/Bogota'       // hora de Colombia: cron y fecha del correo
         hora            = '08:00'                // primera ejecución del día (HH:mm en zonaHoraria)
         horaFin         = '23:00'                // última: cada hora de 8:00 a 23:00 (8, 9, 10 ... 23); a demanda: Build Now
+        ejecucionesAGuardar = 20       // desechar ejecuciones antiguas: Jenkins guarda solo las últimas 20
         codigoEsperado  = 200                    // las 3 consultas esperan 200
         timeoutSegundos = 30
         estadoSiFallan  = 'UNSTABLE'             // SUCCESS, UNSTABLE o FAILURE: color del build si alguna consulta falla

@@ -12,6 +12,7 @@ fields {
     }
     optional {
         horaFin            = String    // HH:mm: con él se ejecuta cada hora desde hora hasta horaFin
+        ejecucionesAGuardar = Integer   // ej. 20: desechar ejecuciones antiguas y guardar solo las N últimas; ausente = guarda todas
         nombreBD           = String    // nombre de la BD para el correo; ausente = //host:puerto/servicio
         formatoFechaActual = String    // formato de date para {{fechaActual}}, {{fechaManana}} y {{ultimoDiaAnio}} ('%Y-%m-%d' por defecto)
         mostrarConsulta    = Boolean   // true (por defecto) = el log muestra el SQL con las fechas ya reemplazadas; false = lo oculta

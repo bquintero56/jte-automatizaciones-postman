@@ -17,6 +17,7 @@ libraries {
     validar_endpoints {
         zonaHoraria     = 'America/Mexico_City'  // cron y fecha del correo
         hora            = '07:00'                // AJUSTAR: ejecución diaria (HH:mm en zonaHoraria); a demanda: Build Now
+        ejecucionesAGuardar = 20       // desechar ejecuciones antiguas: Jenkins guarda solo las últimas 20
         codigoEsperado  = 200                    // las 10 URL esperan 200
         timeoutSegundos = 30
         estadoSiFallan  = 'UNSTABLE'             // SUCCESS, UNSTABLE o FAILURE: color del build si alguna URL falla
