@@ -13,7 +13,9 @@ fields {
     optional {
         horaFin            = String    // HH:mm: con él se ejecuta cada hora desde hora hasta horaFin
         nombreBD           = String    // nombre de la BD para el correo; ausente = //host:puerto/servicio
-        formatoFechaActual = String    // formato de date para {{fechaActual}} y {{ultimoDiaAnio}} ('%Y-%m-%d' por defecto)
+        formatoFechaActual = String    // formato de date para {{fechaActual}}, {{fechaManana}} y {{ultimoDiaAnio}} ('%Y-%m-%d' por defecto)
+        mostrarConsulta    = Boolean   // true (por defecto) = el log muestra el SQL con las fechas ya reemplazadas; false = lo oculta
+        mostrarRespuesta   = Boolean   // true (por defecto) = el log muestra el resultado de la consulta; false = solo va en el correo
         timeoutSegundos    = Integer   // tiempo máximo de conexión y de la consulta (300 por defecto)
         java               = String    // comando o ruta de java en el nodo ('java' por defecto; Java 11+)
         herramientaJava    = String    // nombre de una herramienta JDK de Jenkins (11+); tiene prioridad sobre java

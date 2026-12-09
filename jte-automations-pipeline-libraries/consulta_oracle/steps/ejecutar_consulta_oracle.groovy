@@ -1,7 +1,8 @@
 // Ejecuta config.consulta en Oracle desde el nodo con Java + el driver JDBC (ojdbc*.jar) de la herramienta de Jenkins
 // config.herramientaOracle (Oracle Instant Client Basic), y devuelve la salida como tabla HTML para el correo.
 // {{fechaActual}} en la consulta se reemplaza por la fecha del día (zonaHoraria + formatoFechaActual), como en los endpoints,
-// y {{ultimoDiaAnio}} por el 31 de diciembre del año en curso (mismo formato).
+// {{fechaManana}} por el día siguiente y {{ultimoDiaAnio}} por el 31 de diciembre del año en curso (mismo formato).
+// mostrarConsulta / mostrarRespuesta (opcionales, true por defecto) deciden si el log muestra el SQL y su resultado.
 // Usuario y clave: credencial Jenkins "Username with password" (config.credentialsId). Llegan al programa Java como variables de
 // entorno (DB_USER / DB_PASS): no pasan por Groovy, no salen en el log ni en la línea de comandos.
 // Devuelve [ok, filas, tabla, detalle, fecha, fechaActual, baseDatos].
@@ -31,18 +32,37 @@ date -d "\${anio}-12-31" +'${config.formatoFechaActual ?: '%Y-%m-%d'}'
 """
     ).trim()
 
+    // Día siguiente para {{fechaManana}} (fecha de hoy en zonaHoraria + 1 día), en el mismo formato.
+    // Ej.: ejecutado el 2026-12-09 → 2026-12-10; el 2026-12-31 → 2027-01-01
+    def fechaManana = sh(
+        returnStdout: true,
+        script: """#!/bin/sh
+hoy=\$(TZ='${config.zonaHoraria}' date +'%Y-%m-%d')
+date -d "\${hoy} +1 day" +'${config.formatoFechaActual ?: '%Y-%m-%d'}'
+"""
+    ).trim()
+
     def destino   = "//${config.host}:${config.puerto}/${config.servicio}"
     def baseDatos = config.nombreBD ?: destino
     def timeout   = config.timeoutSegundos ?: 300
 
-    // La consulta con la fecha del día (el ; o / final lo quita el programa Java: JDBC no lo acepta)
+    // Qué se muestra en el log (por defecto todo, como antes): el texto de la consulta y su resultado
+    def mostrarConsulta  = (config.mostrarConsulta != null) ? config.mostrarConsulta : true
+    def mostrarRespuesta = (config.mostrarRespuesta != null) ? config.mostrarRespuesta : true
+
+    // La consulta con las fechas del día (el ; o / final lo quita el programa Java: JDBC no lo acepta)
     def consulta = config.consulta.toString()
         .replace('{{fechaActual}}', fechaActual)
+        .replace('{{fechaManana}}', fechaManana)
         .replace('{{ultimoDiaAnio}}', ultimoDiaAnio)
         .trim()
 
-    echo "Base de datos: ${baseDatos} (${destino}) | Fecha: ${fecha} | {{fechaActual}} = ${fechaActual} | {{ultimoDiaAnio}} = ${ultimoDiaAnio}"
-    echo "Consulta a ejecutar:\n${consulta}"
+    echo "Base de datos: ${baseDatos} (${destino}) | Fecha: ${fecha} | {{fechaActual}} = ${fechaActual} | {{fechaManana}} = ${fechaManana} | {{ultimoDiaAnio}} = ${ultimoDiaAnio}"
+    if (mostrarConsulta) {
+        echo "Consulta a ejecutar:\n${consulta}"
+    } else {
+        echo 'Consulta a ejecutar: (oculta en el log: mostrarConsulta = false)'
+    }
 
     // Driver JDBC: Jenkins instala la herramienta en el nodo y se busca el ojdbc*.jar dentro (ojdbc8 antes que ojdbc11: sirve con Java 8+)
     def home   = tool(config.herramientaOracle)
@@ -98,14 +118,18 @@ rm -f consulta_salida.html consulta_log.txt
         detalle = 'La consulta no devolvió filas'
     }
 
-    // Salida en el log como texto (sin etiquetas HTML), recortada
-    def textoLog = tabla.replaceAll('</t[hd]>', ' | ').replaceAll('<[^>]*>', '').replaceAll('&lt;', '<').replaceAll('&gt;', '>')
-        .replaceAll('&amp;', '&').replaceAll('\n\\s*\n+', '\n').trim()
-    def max = config.maxCaracteresLog ?: 2000
-    if (textoLog.length() > max) {
-        textoLog = textoLog.substring(0, max) + "\n... (recortado: ${textoLog.length()} caracteres en total)"
+    // Salida en el log como texto (sin etiquetas HTML), recortada; con mostrarRespuesta = false no se imprime (sí va en el correo)
+    if (mostrarRespuesta) {
+        def textoLog = tabla.replaceAll('</t[hd]>', ' | ').replaceAll('<[^>]*>', '').replaceAll('&lt;', '<').replaceAll('&gt;', '>')
+            .replaceAll('&amp;', '&').replaceAll('\n\\s*\n+', '\n').trim()
+        def max = config.maxCaracteresLog ?: 2000
+        if (textoLog.length() > max) {
+            textoLog = textoLog.substring(0, max) + "\n... (recortado: ${textoLog.length()} caracteres en total)"
+        }
+        echo "Salida de la consulta:\n${textoLog ?: (salida ?: '(vacía)')}"
+    } else {
+        echo 'Salida de la consulta: (oculta en el log: mostrarRespuesta = false; va en el correo)'
     }
-    echo "Salida de la consulta:\n${textoLog ?: (salida ?: '(vacía)')}"
 
     echo "=========== RESUMEN ==========="
     if (ok) {

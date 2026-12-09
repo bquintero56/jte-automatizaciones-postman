@@ -16,6 +16,8 @@ resultado: `OK` si coincide, `ERROR` si responde otro código o no responde.
 - **Pipeline – `unica`**: misma librería; 1 GET sin autenticación, por el proxy, 3 veces al día a horas fijas, ver §4E.
 - **Pipeline – `bd`**: **otra librería** (`consulta_oracle`): ejecuta una consulta SQL en Oracle por JDBC (Java) desde el nodo (con
   `{{fechaActual}}` = fecha del día) y envía su salida en el correo; cada hora de 9:00 a 23:00 hora Colombia, ver §4F.
+- **Pipeline – `bd2`**: misma librería `consulta_oracle`; otra consulta con `{{fechaActual}}` y `{{fechaManana}}`, y el SQL oculto en el
+  log (`mostrarConsulta = false`), ver §4G.
 - Se esperan **bastantes validaciones**: la lista de endpoints vive en la config y crece sin tocar código.
 
 Regla general: **un endpoint con error NO detiene el resto ni impide el correo**. El color del build lo decide `estadoSiFallan`.
@@ -54,7 +56,8 @@ jte-pipeline-configurations-automations/
 ├── health/pipeline_config.groovy                     misma librería; 10 GET sin autenticación, con proxy
 ├── drod/pipeline_config.groovy                       misma librería; token OAuth + 3 GET
 ├── unica/pipeline_config.groovy                      misma librería; 1 GET sin autenticación, 3 horas fijas al día
-└── bd/pipeline_config.groovy                         librería consulta_oracle; consulta SQL en Oracle con {{fechaActual}}
+├── bd/pipeline_config.groovy                         librería consulta_oracle; consulta SQL en Oracle con {{fechaActual}}
+└── bd2/pipeline_config.groovy                        librería consulta_oracle; {{fechaActual}} + {{fechaManana}}, SQL oculto en el log
 
 jte-automations-pipeline-libraries/
 ├── validar_endpoints/
@@ -81,7 +84,8 @@ jte-pipelines-template/
 ├── health/health.groovy                              como validar-endpoints pero sin el stage de OAuth
 ├── drod/drod.groovy                                  igual al de validar-endpoints
 ├── unica/unica.groovy                                igual al de health
-└── bd/bd.groovy                                      stage de la consulta + correo
+├── bd/bd.groovy                                      stage de la consulta + correo
+└── bd2/bd2.groovy                                    igual al de bd
 ```
 
 **Librería compartida:** `validar_endpoints` la usan todas las automatizaciones HTTP (todas menos `bd`); `notificacion_correo`, todas. Si un cambio en ella altera el comportamiento de alguna,
@@ -189,12 +193,17 @@ avisarlo explícitamente al usuario.
 - **Config:** `host`, `puerto`, `servicio`, `credentialsId` (credencial **Username with password**: usuario y clave de la BD),
   `herramientaOracle`, `consulta` (el contenido del `.sql` entre `'''`, **una sola sentencia**; el `;` final se quita), `zonaHoraria`,
   `hora`/`horaFin`, `estadoSiFallan`; opcionales `nombreBD`, `formatoFechaActual`, `timeoutSegundos` (300), `java`, `herramientaJava`,
-  `maxCaracteresLog`.
+  `mostrarConsulta`, `mostrarRespuesta`, `maxCaracteresLog`.
 - **Fecha del día:** `{{fechaActual}}` en la consulta se reemplaza (como en los endpoints) con `TZ='<zonaHoraria>' date +'<formato>'`;
   en el SQL: `TO_DATE('{{fechaActual}}', 'YYYY-MM-DD')`.
 - **Último día del año:** `{{ultimoDiaAnio}}` = 31 de diciembre del año en curso (año de hoy en `zonaHoraria`), mismo `formatoFechaActual`:
   `anio=$(TZ=... date +%Y); date -d "${anio}-12-31" +'<formato>'` (GNU date del nodo Linux). Ej.: el 2026-12-07 → 2026-12-31; el
   2027-01-01 → 2027-12-31. Solo en `consulta_oracle` (no en `validar_endpoints`).
+- **Día siguiente:** `{{fechaManana}}` = fecha de hoy (en `zonaHoraria`) + 1 día, mismo formato: `hoy=$(TZ=... date +%Y-%m-%d);
+  date -d "${hoy} +1 day" +'<formato>'` (2026-12-31 → 2027-01-01). Solo en `consulta_oracle`.
+- **Log (`mostrarConsulta`, `mostrarRespuesta`, opcionales, `true` por defecto):** `mostrarConsulta = false` no imprime el SQL (el log
+  dice "oculta"); `mostrarRespuesta = false` no imprime el resultado. El resultado **siempre** va en el correo; los errores (`❌` con el
+  `ORA-...`) siempre salen en el log.
 - **Step `ejecutar_consulta_oracle()`:** escribe `consulta_bd.sql` y `ConsultaOracle.java` (el código Java está en `programaJava()` del
   mismo step, **sin barras invertidas** porque va dentro de un texto Groovy `'''`). El programa lee usuario y clave de las variables
   de entorno `DB_USER`/`DB_PASS` (`withCredentials`; nunca en Groovy, log ni línea de comandos), aplica `timeoutSegundos` al login y a
@@ -205,6 +214,14 @@ avisarlo explícitamente al usuario.
   fecha consultada, filas o el error) → la tabla con el mismo estilo que la de endpoints → `Saludos.`
 - Horario: cada hora de 09:00 a 23:00 hora de Colombia (`hora` + `horaFin`) y a demanda con *Build Now*.
 - Pendiente del usuario: host, servicio, puerto, credencial `oracle-bd`, la consulta real, versión de Java del nodo, destinatarios.
+
+## 4G. Pipeline – `bd2` (Oracle)
+
+- Config `bd2/pipeline_config.groovy` (bloques `consulta_oracle` y `notificacion_correo`) y template `bd2/bd2.groovy` (copia del de `bd`).
+- La consulta usa `{{fechaActual}}` (día de ejecución) y `{{fechaManana}}` (día siguiente), ej. `campo >= TO_DATE('{{fechaActual}}', ...)
+  AND campo < TO_DATE('{{fechaManana}}', ...)`. `mostrarConsulta = false` (el SQL no sale en el log), `mostrarRespuesta = true`.
+- Credencial `oracle-bd2`; horario de ejemplo igual al de `bd` (cada hora 9:00–23:00 Colombia).
+- Pendiente del usuario: host, servicio, credencial, la consulta real, horario y destinatarios.
 
 ## 5. Puntos a confirmar / pendientes
 
