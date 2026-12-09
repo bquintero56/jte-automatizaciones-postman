@@ -18,6 +18,8 @@ resultado: `OK` si coincide, `ERROR` si responde otro código o no responde.
   `{{fechaActual}}` = fecha del día) y envía su salida en el correo; cada hora de 9:00 a 23:00 hora Colombia, ver §4F.
 - **Pipeline – `bd2`**: misma librería `consulta_oracle`; otra consulta con `{{fechaActual}}` y `{{fechaManana}}`, y el SQL oculto en el
   log (`mostrarConsulta = false`), ver §4G.
+- **Pipeline – `bd3`**: misma librería `consulta_oracle`; `{{fechaActual}}` y `{{ultimoDiaAnio}}` en formato `DD-MON-YYYY` con el mes en
+  inglés y mayúscula (`09-DEC-2026`, `31-DEC-2026`), ver §4H.
 - Se esperan **bastantes validaciones**: la lista de endpoints vive en la config y crece sin tocar código.
 
 Regla general: **un endpoint con error NO detiene el resto ni impide el correo**. El color del build lo decide `estadoSiFallan`.
@@ -57,7 +59,8 @@ jte-pipeline-configurations-automations/
 ├── drod/pipeline_config.groovy                       misma librería; token OAuth + 3 GET
 ├── unica/pipeline_config.groovy                      misma librería; 1 GET sin autenticación, 3 horas fijas al día
 ├── bd/pipeline_config.groovy                         librería consulta_oracle; consulta SQL en Oracle con {{fechaActual}}
-└── bd2/pipeline_config.groovy                        librería consulta_oracle; {{fechaActual}} + {{fechaManana}}, SQL oculto en el log
+├── bd2/pipeline_config.groovy                        librería consulta_oracle; {{fechaActual}} + {{fechaManana}}, SQL oculto en el log
+└── bd3/pipeline_config.groovy                        librería consulta_oracle; fechas DD-MON-YYYY en inglés (09-DEC-2026)
 
 jte-automations-pipeline-libraries/
 ├── validar_endpoints/
@@ -84,7 +87,7 @@ jte-pipelines-template/
 ├── health/health.groovy                              como validar-endpoints pero sin el stage de OAuth
 ├── drod/drod.groovy                                  igual al de validar-endpoints
 ├── unica/unica.groovy                                igual al de health
-└── bd/bd.groovy                                      stage de la consulta + correo (lo usan bd y bd2)
+└── bd/bd.groovy                                      stage de la consulta + correo (lo usan bd, bd2 y bd3)
 ```
 
 **Librería compartida:** `validar_endpoints` la usan todas las automatizaciones HTTP (todas menos `bd`); `notificacion_correo`, todas. Si un cambio en ella altera el comportamiento de alguna,
@@ -148,7 +151,7 @@ avisarlo explícitamente al usuario.
   cada hora desde `hora` hasta `horaFin` (cron `m h1-h2 * * *`). Cada ejecución valida **todos** los endpoints.
 - **Desechar ejecuciones antiguas (`ejecucionesAGuardar`, opcional):** `programar_ejecuciones()` agrega
   `buildDiscarder(logRotator(daysToKeepStr: '15', numToKeepStr: N))` (los 15 días están fijos en el step, no en la config) en la **misma** llamada a `properties()` que el cron (cada `properties()`
-  reemplaza todas las propiedades del job). Todas las configs tienen `20`. Aplica también a `consulta_oracle` (bd, bd2).
+  reemplaza todas las propiedades del job). Todas las configs tienen `20`. Aplica también a `consulta_oracle` (bd, bd2, bd3).
 - **Step `validar_endpoints()`**: por endpoint devuelve `[nombre, metodo, url, esperado, codigo, tiempoMs, estatus, detalle, fecha]`.
 - **Correo (`enviar_correo_endpoints`)**: se envía **siempre**.
 
@@ -224,6 +227,16 @@ avisarlo explícitamente al usuario.
 - La consulta usa `{{fechaActual}}` (día de ejecución) y `{{fechaManana}}` (día siguiente), ej. `campo >= TO_DATE('{{fechaActual}}', ...)
   AND campo < TO_DATE('{{fechaManana}}', ...)`. `mostrarConsulta = false` (el SQL no sale en el log), `mostrarRespuesta = true`.
 - Credencial `oracle-bd2`; horario de ejemplo igual al de `bd` (cada hora 9:00–23:00 Colombia).
+- Pendiente del usuario: host, servicio, credencial, la consulta real, horario y destinatarios.
+
+## 4H. Pipeline – `bd3` (Oracle)
+
+- Config `bd3/pipeline_config.groovy`; **usa el template de `bd`** (`bd/bd.groovy`), solo cambia la config.
+- Fechas con formato Oracle `DD-MON-YYYY`, mes en inglés y mayúscula: `formatoFechaActual = '%d-%^b-%Y'` → `{{fechaActual}}` =
+  `09-DEC-2026`, `{{ultimoDiaAnio}}` = `31-DEC-2026`. El step calcula las fechas con `LC_ALL=C date ...`, así el mes sale en inglés
+  aunque el nodo esté en español (con `es_ES` saldría `ENE.`). En el SQL: `TO_DATE('{{fechaActual}}', 'DD-MON-YYYY',
+  'NLS_DATE_LANGUAGE=ENGLISH')`, para no depender del idioma de la sesión de Oracle.
+- Credencial `oracle-bd3`; horario de ejemplo igual al de `bd` (cada hora 9:00–23:00 Colombia).
 - Pendiente del usuario: host, servicio, credencial, la consulta real, horario y destinatarios.
 
 ## 5. Puntos a confirmar / pendientes

@@ -2,6 +2,7 @@
 // config.herramientaOracle (Oracle Instant Client Basic), y devuelve la salida como tabla HTML para el correo.
 // {{fechaActual}} en la consulta se reemplaza por la fecha del día (zonaHoraria + formatoFechaActual), como en los endpoints,
 // {{fechaManana}} por el día siguiente y {{ultimoDiaAnio}} por el 31 de diciembre del año en curso (mismo formato).
+// Las fechas se calculan con LC_ALL=C: con %b / %^b el mes sale en inglés (JAN, DEC), sin importar el idioma del nodo.
 // mostrarConsulta / mostrarRespuesta (opcionales, true por defecto) deciden si el log muestra el SQL y su resultado.
 // Usuario y clave: credencial Jenkins "Username with password" (config.credentialsId). Llegan al programa Java como variables de
 // entorno (DB_USER / DB_PASS): no pasan por Groovy, no salen en el log ni en la línea de comandos.
@@ -18,7 +19,7 @@ TZ='${config.zonaHoraria}' date +'%Y-%m-%d %H:%M'
     def fechaActual = sh(
         returnStdout: true,
         script: """#!/bin/sh
-TZ='${config.zonaHoraria}' date +'${config.formatoFechaActual ?: '%Y-%m-%d'}'
+LC_ALL=C TZ='${config.zonaHoraria}' date +'${config.formatoFechaActual ?: '%Y-%m-%d'}'
 """
     ).trim()
 
@@ -28,7 +29,7 @@ TZ='${config.zonaHoraria}' date +'${config.formatoFechaActual ?: '%Y-%m-%d'}'
         returnStdout: true,
         script: """#!/bin/sh
 anio=\$(TZ='${config.zonaHoraria}' date +'%Y')
-date -d "\${anio}-12-31" +'${config.formatoFechaActual ?: '%Y-%m-%d'}'
+LC_ALL=C date -d "\${anio}-12-31" +'${config.formatoFechaActual ?: '%Y-%m-%d'}'
 """
     ).trim()
 
@@ -38,7 +39,7 @@ date -d "\${anio}-12-31" +'${config.formatoFechaActual ?: '%Y-%m-%d'}'
         returnStdout: true,
         script: """#!/bin/sh
 hoy=\$(TZ='${config.zonaHoraria}' date +'%Y-%m-%d')
-date -d "\${hoy} +1 day" +'${config.formatoFechaActual ?: '%Y-%m-%d'}'
+LC_ALL=C date -d "\${hoy} +1 day" +'${config.formatoFechaActual ?: '%Y-%m-%d'}'
 """
     ).trim()
 
