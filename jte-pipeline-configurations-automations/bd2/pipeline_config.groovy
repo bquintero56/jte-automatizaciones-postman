@@ -1,6 +1,6 @@
 jte {
     allow_scm_jenkinsfile = false
-    pipeline_template = 'bd2/bd2.groovy'
+    pipeline_template = 'bd/bd.groovy'                   // mismo template de bd: solo cambia la config
 }
 
 // El template usa execution.time, execution.units y jenkins_agent_label

@@ -1,6 +1,6 @@
 def resultado = [:]
 
-// BD: ejecuta la consulta de la config en Oracle (Java + JDBC en el nodo) y envía su salida por correo. Cron a la hora de la config
+// BD (lo usan bd y bd2): ejecuta la consulta de la config en Oracle (Java + JDBC en el nodo) y envía su salida por correo. Cron a la hora de la config
 programar_ejecuciones()
 
 timeout(time: execution.time, unit: execution.units) {

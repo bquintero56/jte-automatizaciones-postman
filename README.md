@@ -31,8 +31,7 @@ jte-pipelines-template/
 ├── health/health.groovy
 ├── drod/drod.groovy
 ├── unica/unica.groovy
-├── bd/bd.groovy
-└── bd2/bd2.groovy
+└── bd/bd.groovy                                   (lo usan bd y bd2)
 ```
 
 ## Antes de ejecutar

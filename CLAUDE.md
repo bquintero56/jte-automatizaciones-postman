@@ -84,8 +84,7 @@ jte-pipelines-template/
 ├── health/health.groovy                              como validar-endpoints pero sin el stage de OAuth
 ├── drod/drod.groovy                                  igual al de validar-endpoints
 ├── unica/unica.groovy                                igual al de health
-├── bd/bd.groovy                                      stage de la consulta + correo
-└── bd2/bd2.groovy                                    igual al de bd
+└── bd/bd.groovy                                      stage de la consulta + correo (lo usan bd y bd2)
 ```
 
 **Librería compartida:** `validar_endpoints` la usan todas las automatizaciones HTTP (todas menos `bd`); `notificacion_correo`, todas. Si un cambio en ella altera el comportamiento de alguna,
@@ -217,7 +216,8 @@ avisarlo explícitamente al usuario.
 
 ## 4G. Pipeline – `bd2` (Oracle)
 
-- Config `bd2/pipeline_config.groovy` (bloques `consulta_oracle` y `notificacion_correo`) y template `bd2/bd2.groovy` (copia del de `bd`).
+- Config `bd2/pipeline_config.groovy` (bloques `consulta_oracle` y `notificacion_correo`); **usa el template de `bd`** (`bd/bd.groovy`):
+  solo cambia la config. Si algún día necesita otro flujo, crear `bd2/bd2.groovy` y apuntar `pipeline_template` a él.
 - La consulta usa `{{fechaActual}}` (día de ejecución) y `{{fechaManana}}` (día siguiente), ej. `campo >= TO_DATE('{{fechaActual}}', ...)
   AND campo < TO_DATE('{{fechaManana}}', ...)`. `mostrarConsulta = false` (el SQL no sale en el log), `mostrarRespuesta = true`.
 - Credencial `oracle-bd2`; horario de ejemplo igual al de `bd` (cada hora 9:00–23:00 Colombia).
