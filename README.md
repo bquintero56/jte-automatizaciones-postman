@@ -19,7 +19,8 @@ jte-pipeline-configurations-automations/
 ├── unica/pipeline_config.groovy                   1 GET sin autenticación, 3 veces al día
 ├── bd/pipeline_config.groovy                      consulta SQL en Oracle (Java + JDBC) con la fecha del día
 ├── bd2/pipeline_config.groovy                     consulta SQL en Oracle con la fecha del día y la de mañana
-└── bd3/pipeline_config.groovy                     consulta SQL en Oracle con fechas DD-MON-YYYY en inglés
+├── bd3/pipeline_config.groovy                     consulta SQL en Oracle con fechas DD-MON-YYYY en inglés
+└── bd4/pipeline_config.groovy                     consulta SQL en Oracle (como bd2) a horas fijas del día
 
 jte-automations-pipeline-libraries/
 ├── validar_endpoints/                             cron + curl a cada endpoint
@@ -32,7 +33,7 @@ jte-pipelines-template/
 ├── health/health.groovy
 ├── drod/drod.groovy
 ├── unica/unica.groovy
-└── bd/bd.groovy                                   (lo usan bd, bd2 y bd3)
+└── bd/bd.groovy                                   (lo usan bd, bd2, bd3 y bd4)
 ```
 
 ## Antes de ejecutar

@@ -1,4 +1,4 @@
-// Correo con la salida de una consulta de BD (lo que devuelve ejecutar_consulta_oracle): resumen + tabla de resultados.
+// Correo con la salida de la(s) consulta(s) de BD (lo que devuelve ejecutar_consulta_oracle): resumen + título y tabla por consulta.
 void call(Map r) {
     def estilo = 'border:1px solid #999;padding:6px 10px;'
 
@@ -8,14 +8,18 @@ void call(Map r) {
         .replaceAll('<th[^>]*>', "<th style=\"${estilo}background:#eeeeee;text-align:left;\">")
         .replaceAll('<td[^>]*>', "<td style=\"${estilo}\">")
 
+    // Una o varias consultas (config.consulta con varias sentencias separadas por ;): cada una trae su título y su tabla
+    def varias  = (r.consultas ?: 1) > 1
+    def que     = varias ? "Se ejecutaron las <b>${r.consultas}</b> consultas" : 'Se ejecutó la consulta'
+    def donde   = "en <b>${r.baseDatos}</b> (fecha consultada: <b>${r.fechaActual}</b>)"
     def resumen
     if (!r.ok) {
-        resumen = """<p>La consulta en <b>${r.baseDatos}</b> (fecha consultada: <b>${r.fechaActual}</b>) <b style="color:#c62828;">falló</b>:</p>
+        resumen = """<p>${que} ${donde} <b style="color:#c62828;">con error</b>:</p>
         <pre style="background:#fbe9e7;padding:8px;font-size:12px;white-space:pre-wrap;">${r.detalle}</pre>"""
     } else if (r.filas == 0) {
-        resumen = "<p>Se ejecutó la consulta en <b>${r.baseDatos}</b> (fecha consultada: <b>${r.fechaActual}</b>): no devolvió filas.</p>"
+        resumen = "<p>${que} ${donde}: ${varias ? 'no devolvieron filas' : 'no devolvió filas'}.</p>"
     } else {
-        resumen = "<p>Se ejecutó la consulta en <b>${r.baseDatos}</b> (fecha consultada: <b>${r.fechaActual}</b>): <b>${r.filas}</b> fila(s).</p>"
+        resumen = "<p>${que} ${donde}: <b>${r.filas}</b> fila(s)${varias ? ' en total' : ''}.</p>"
     }
 
     def html = """

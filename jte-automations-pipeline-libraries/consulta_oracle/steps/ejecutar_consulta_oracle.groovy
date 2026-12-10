@@ -6,7 +6,9 @@
 // mostrarConsulta / mostrarRespuesta (opcionales, true por defecto) deciden si el log muestra el SQL y su resultado.
 // Usuario y clave: credencial Jenkins "Username with password" (config.credentialsId). Llegan al programa Java como variables de
 // entorno (DB_USER / DB_PASS): no pasan por Groovy, no salen en el log ni en la línea de comandos.
-// Devuelve [ok, filas, tabla, detalle, fecha, fechaActual, baseDatos].
+// config.consulta puede tener varias sentencias separadas por ; (se ejecutan en orden, en la misma conexión). Las líneas
+// -- comentario antes de una sentencia son su título en el correo. Si una falla, las demás se ejecutan igual.
+// Devuelve [ok, filas (total), consultas, tabla, detalle, fecha, fechaActual, baseDatos].
 Map call() {
     // Fecha de la ejecución (correo) y fecha del día para {{fechaActual}}, en la zona horaria de la config
     def fecha = sh(
@@ -105,18 +107,36 @@ rm -f consulta_salida.html consulta_log.txt
         salida = fileExists('consulta_log.txt') ? readFile(file: 'consulta_log.txt', encoding: 'UTF-8').trim() : ''
     }
 
-    def tabla = (codigo == 0 && fileExists('consulta_salida.html')) ? readFile(file: 'consulta_salida.html', encoding: 'UTF-8').trim() : ''
+    // El HTML se lee aunque alguna consulta falle: trae la tabla de las que sí funcionaron y el error de las que no
+    def tabla = fileExists('consulta_salida.html') ? readFile(file: 'consulta_salida.html', encoding: 'UTF-8').trim() : ''
     def ok    = (codigo == 0)
-    def filas = tabla ? Math.max(tabla.split('<tr').length - 2, 0) : 0
+
+    // El programa Java imprime una línea por sentencia: FILAS=n, FILAS_AFECTADAS=n o ERROR_CONSULTA=título: mensaje
+    def filas     = 0
+    def consultas = 0
+    def errores   = []
+    def lineas    = salida.readLines()
+    for (int i = 0; i < lineas.size(); i++) {
+        def l = lineas[i].trim()
+        if (l.startsWith('FILAS=')) {
+            filas += l.substring(6).toInteger()
+            consultas++
+        } else if (l.startsWith('FILAS_AFECTADAS=')) {
+            consultas++
+        } else if (l.startsWith('ERROR_CONSULTA=')) {
+            errores << l.substring(15)
+            consultas++
+        }
+    }
 
     def detalle = ''
-    if (!ok) {
+    if (!ok && errores) {
+        detalle = "${errores.size()} de ${consultas} consulta(s) con error:\n" + errores.join('\n')
+    } else if (!ok) {
         def texto = salida.length() > 1000 ? salida.substring(0, 1000) + ' ...' : salida
         detalle = "La consulta terminó con código ${codigo}" + (texto ? ": ${texto}" : '')
-    } else if (!tabla) {
-        detalle = salida ?: 'La sentencia no devolvió filas'     // ej. un UPDATE: FILAS_AFECTADAS=n
     } else if (filas == 0) {
-        detalle = 'La consulta no devolvió filas'
+        detalle = (consultas > 1) ? 'Las consultas no devolvieron filas' : 'La consulta no devolvió filas'
     }
 
     // Salida en el log como texto (sin etiquetas HTML), recortada; con mostrarRespuesta = false no se imprime (sí va en el correo)
@@ -134,7 +154,7 @@ rm -f consulta_salida.html consulta_log.txt
 
     echo "=========== RESUMEN ==========="
     if (ok) {
-        echo "✅ Consulta ejecutada en ${baseDatos}: ${filas} fila(s)"
+        echo "✅ ${consultas} consulta(s) ejecutada(s) en ${baseDatos}: ${filas} fila(s)"
     } else {
         echo "❌ La consulta falló en ${baseDatos}: ${detalle}"
 
@@ -155,6 +175,7 @@ rm -f consulta_salida.html consulta_log.txt
     return [
         ok:          ok,
         filas:       filas,
+        consultas:   consultas,
         tabla:       tabla,
         detalle:     detalle,
         fecha:       fecha,
@@ -163,9 +184,11 @@ rm -f consulta_salida.html consulta_log.txt
     ]
 }
 
-// Programa Java que ejecuta la consulta por JDBC y escribe el resultado como tabla HTML.
+// Programa Java que ejecuta la(s) consulta(s) por JDBC y escribe el resultado como HTML (un título y una tabla por sentencia).
 // Argumentos: url JDBC, archivo con la consulta, archivo de salida HTML, timeout en segundos. Usuario/clave: DB_USER / DB_PASS.
-// Si falla, imprime el mensaje de Oracle (ORA-xxxxx) y sale con código 1. (Sin barras invertidas: va dentro de un texto Groovy.)
+// Separa las sentencias por ; (fuera de textos entre comillas); los -- comentario antes de una sentencia son su título.
+// Imprime por sentencia FILAS=n, FILAS_AFECTADAS=n o ERROR_CONSULTA=título: mensaje (ORA-xxxxx); si alguna falla, o falla la
+// conexión, sale con código 1. (Sin barras invertidas: va dentro de un texto Groovy; por eso (char) 10 y (char) 39.)
 String programaJava() {
     return '''
 import java.io.FileOutputStream;
@@ -178,53 +201,150 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
+import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 
 public class ConsultaOracle {
+    static final char NL = (char) 10;      // salto de línea
+    static final char COMILLA = (char) 39; // comilla simple
+
     public static void main(String[] args) {
         try {
-            String sql = new String(Files.readAllBytes(Paths.get(args[1])), StandardCharsets.UTF_8).trim();
-            while (sql.endsWith(";") || sql.endsWith("/")) {
-                sql = sql.substring(0, sql.length() - 1).trim();
+            String texto = new String(Files.readAllBytes(Paths.get(args[1])), StandardCharsets.UTF_8);
+            List<String[]> sentencias = separar(texto);
+            if (sentencias.isEmpty()) {
+                System.out.println("ERROR: la consulta de la configuración no tiene ninguna sentencia SQL");
+                System.exit(1);
             }
+            boolean varias = sentencias.size() > 1;
+            boolean fallo = false;
             int timeout = Integer.parseInt(args[3]);
             DriverManager.setLoginTimeout(timeout);
 
             try (Connection c = DriverManager.getConnection(args[0], System.getenv("DB_USER"), System.getenv("DB_PASS"));
-                 Statement st = c.createStatement()) {
-                st.setQueryTimeout(timeout);
-                if (!st.execute(sql)) {
-                    System.out.println("FILAS_AFECTADAS=" + st.getUpdateCount());
-                    return;
-                }
-                try (ResultSet rs = st.getResultSet();
-                     PrintWriter out = new PrintWriter(new OutputStreamWriter(new FileOutputStream(args[2]), StandardCharsets.UTF_8))) {
-                    ResultSetMetaData md = rs.getMetaData();
-                    int n = md.getColumnCount();
-                    out.println("<table>");
-                    out.print("<tr>");
-                    for (int i = 1; i <= n; i++) {
-                        out.print("<th>" + esc(md.getColumnLabel(i)) + "</th>");
+                 PrintWriter out = new PrintWriter(new OutputStreamWriter(new FileOutputStream(args[2]), StandardCharsets.UTF_8))) {
+                for (int k = 0; k < sentencias.size(); k++) {
+                    String titulo = sentencias.get(k)[0];
+                    String sql = sentencias.get(k)[1];
+                    if (titulo.isEmpty() && varias) {
+                        titulo = "Consulta " + (k + 1);
                     }
-                    out.println("</tr>");
-                    int filas = 0;
-                    while (rs.next()) {
-                        out.print("<tr>");
-                        for (int i = 1; i <= n; i++) {
-                            String v = rs.getString(i);
-                            out.print("<td>" + (v == null ? "" : esc(v)) + "</td>");
+                    if (!titulo.isEmpty()) {
+                        out.println("<p><b>" + esc(titulo) + "</b></p>");
+                    }
+                    try (Statement st = c.createStatement()) {
+                        st.setQueryTimeout(timeout);
+                        if (!st.execute(sql)) {
+                            int n = st.getUpdateCount();
+                            out.println("<p>Filas afectadas: " + n + "</p>");
+                            System.out.println("FILAS_AFECTADAS=" + n);
+                            continue;
                         }
-                        out.println("</tr>");
-                        filas++;
+                        try (ResultSet rs = st.getResultSet()) {
+                            int filas = tabla(rs, out);
+                            if (filas == 0 && varias) {
+                                out.println("<p>Sin filas.</p>");
+                            }
+                            System.out.println("FILAS=" + filas);
+                        }
+                    } catch (SQLException e) {
+                        fallo = true;
+                        String msg = String.valueOf(e.getMessage()).replace(NL, ' ').trim();
+                        out.println("<p style='color:#c62828;'><b>ERROR:</b> " + esc(msg) + "</p>");
+                        System.out.println("ERROR_CONSULTA=" + (titulo.isEmpty() ? "Consulta" : titulo) + ": " + msg);
                     }
-                    out.println("</table>");
-                    System.out.println("FILAS=" + filas);
                 }
+            }
+            if (fallo) {
+                System.exit(1);
             }
         } catch (Exception e) {
             System.out.println(e.getClass().getSimpleName() + ": " + e.getMessage());
             System.exit(1);
         }
+    }
+
+    // Escribe el ResultSet como <table> (encabezados = columnas) y devuelve el número de filas
+    static int tabla(ResultSet rs, PrintWriter out) throws SQLException {
+        ResultSetMetaData md = rs.getMetaData();
+        int n = md.getColumnCount();
+        out.println("<table>");
+        out.print("<tr>");
+        for (int i = 1; i <= n; i++) {
+            out.print("<th>" + esc(md.getColumnLabel(i)) + "</th>");
+        }
+        out.println("</tr>");
+        int filas = 0;
+        while (rs.next()) {
+            out.print("<tr>");
+            for (int i = 1; i <= n; i++) {
+                String v = rs.getString(i);
+                out.print("<td>" + (v == null ? "" : esc(v)) + "</td>");
+            }
+            out.println("</tr>");
+            filas++;
+        }
+        out.println("</table>");
+        return filas;
+    }
+
+    // Separa el texto en sentencias por ; (fuera de comillas). Devuelve [título, sql] por sentencia; el título son las
+    // líneas -- comentario que van antes de que empiece la sentencia. Los comentarios -- se quitan del SQL.
+    static List<String[]> separar(String texto) {
+        List<String[]> lista = new ArrayList<>();
+        StringBuilder sql = new StringBuilder();
+        StringBuilder titulo = new StringBuilder();
+        boolean enTexto = false;
+        int i = 0;
+        while (i < texto.length()) {
+            char ch = texto.charAt(i);
+            if (enTexto) {
+                sql.append(ch);
+                if (ch == COMILLA) {
+                    enTexto = false;
+                }
+                i++;
+            } else if (ch == COMILLA) {
+                enTexto = true;
+                sql.append(ch);
+                i++;
+            } else if (ch == '-' && i + 1 < texto.length() && texto.charAt(i + 1) == '-') {
+                int fin = texto.indexOf(NL, i);
+                if (fin < 0) {
+                    fin = texto.length();
+                }
+                if (sql.toString().trim().isEmpty()) {
+                    String comentario = texto.substring(i + 2, fin).trim();
+                    if (!comentario.isEmpty()) {
+                        titulo.append(titulo.length() > 0 ? " " : "").append(comentario);
+                    }
+                }
+                sql.append(' ');
+                i = fin;
+            } else if (ch == ';') {
+                agregar(lista, titulo, sql);
+                i++;
+            } else {
+                sql.append(ch);
+                i++;
+            }
+        }
+        agregar(lista, titulo, sql);
+        return lista;
+    }
+
+    static void agregar(List<String[]> lista, StringBuilder titulo, StringBuilder sql) {
+        String s = sql.toString().trim();
+        while (s.endsWith("/")) {
+            s = s.substring(0, s.length() - 1).trim();
+        }
+        if (!s.isEmpty()) {
+            lista.add(new String[] { titulo.toString(), s });
+        }
+        titulo.setLength(0);
+        sql.setLength(0);
     }
 
     static String esc(String s) {

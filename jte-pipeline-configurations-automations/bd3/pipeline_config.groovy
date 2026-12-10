@@ -45,7 +45,7 @@ libraries {
 
         // AJUSTAR: pegar el contenido del .sql entre ''' y '''. Donde va el día de ejecución escribir {{fechaActual}}
         // y donde va el último día del año, {{ultimoDiaAnio}}.
-        // Una sola sentencia (un SELECT); el ; final es opcional. Si el SQL tuviera una barra invertida (\), escribirla \\.
+        // Una o varias sentencias terminadas en ; (cada una con su tabla en el correo; -- comentario antes = título). Si el SQL tuviera una barra invertida (\), escribirla \\.
         consulta = '''
 SELECT campo1, campo2, campo3
 FROM esquema.tabla
