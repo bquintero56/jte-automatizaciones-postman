@@ -34,6 +34,9 @@ jte-pipelines-template/
 ├── drod/drod.groovy
 ├── unica/unica.groovy
 └── bd/bd.groovy                                   (lo usan bd, bd2, bd3 y bd4)
+
+pipeline-scripts/                                  (sin JTE: se pegan en el job como "Pipeline script")
+└── crear-carpeta-ssh/crear_carpeta_ssh.groovy     crea una carpeta por SSH en una lista de servidores
 ```
 
 ## Antes de ejecutar

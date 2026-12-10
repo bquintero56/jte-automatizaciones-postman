@@ -21,6 +21,8 @@ resultado: `OK` si coincide, `ERROR` si responde otro código o no responde.
 - **Pipeline – `bd3`**: misma librería `consulta_oracle`; `{{fechaActual}}` y `{{ultimoDiaAnio}}` en formato `DD-MON-YYYY` con el mes en
   inglés y mayúscula (`09-DEC-2026`, `31-DEC-2026`), ver §4H.
 - **Pipeline – `bd4`**: misma librería `consulta_oracle`; igual a `bd2` (`{{fechaActual}}` + `{{fechaManana}}`) pero a horas fijas, ver §4I.
+- **Pipeline script – `crear-carpeta-ssh`** (**sin JTE**): se pega en el job; con parámetros, crea una carpeta por SSH en una lista
+  de servidores, ver §4J.
 - Se esperan **bastantes validaciones**: la lista de endpoints vive en la config y crece sin tocar código.
 
 Regla general: **un endpoint con error NO detiene el resto ni impide el correo**. El color del build lo decide `estadoSiFallan`.
@@ -254,6 +256,20 @@ avisarlo explícitamente al usuario.
   ejemplo, una línea de cron por hora en `America/Bogota`), como `unica`.
 - Credencial `oracle-bd4`.
 - Pendiente del usuario: las horas reales, host, servicio, credencial, la consulta real y destinatarios.
+
+## 4J. Pipeline script – `crear-carpeta-ssh` (sin JTE)
+
+- Archivo `pipeline-scripts/crear-carpeta-ssh/crear_carpeta_ssh.groovy`: pipeline **declarativo** completo que se pega en el job
+  (*Pipeline → Definition: Pipeline script*). No usa config, librerías ni template de JTE: los valores son **parámetros** del job.
+- Parámetros: `SERVIDORES` (texto: uno por línea, o separados por coma / `;` / espacio), `RUTA` (absoluta; `mkdir -p`), `USUARIO`,
+  `CREDENCIAL_SSH` (opcional: "SSH Username with private key" con `withCredentials`/`sshUserPrivateKey`; vacío = llaves del nodo),
+  `USAR_SUDO` (`sudo -n`), `PERMISOS` (opcional, octal → `chmod`). La primera ejecución solo registra los parámetros.
+- Valida servidores, ruta, usuario y permisos con regex (sin espacios ni comillas) antes de armar el comando: evita inyección en el `ssh`.
+- Una conexión por servidor: `ssh [-i "$SSH_KEY"] -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=no user@host
+  "if test -d ruta; then echo YA_EXISTE; else mkdir -p ruta [&& chmod] && echo CREADA; fi"`. Estados: `CREADA`, `YA_EXISTE` (no la
+  toca), `ERROR` (rc 255 = falló el SSH; otro = falló test/mkdir/chmod). Un error no detiene los demás; al final resumen ✅/❌ y
+  `unstable()` si hubo errores. Sin correo. `buildDiscarder` 15 días / 20 ejecuciones en `options`.
+- Pendiente del usuario: label del nodo (`linux-pro` de ejemplo) y, si no hay llaves en el nodo, la credencial SSH.
 
 ## 5. Puntos a confirmar / pendientes
 
